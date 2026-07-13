@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "souq-sayarat API",
-    "description": "Dealer + listing walkthrough for the souq-sayarat car marketplace. Run requests top to bottom — each one saves IDs/tokens into collection variables that later requests use automatically. Covers registration, login, ownership checks, the FREE-tier listing quota (the monetization gate), saving/favoriting listings, editing a published listing (including the sold-listing edit lock), boosting a listing (with the sold-listing boost lock), and deleting a listing. Image upload is not covered here since multipart file upload isn't portable across machines — see conversation/README for manual curl steps.",
+    "description": "Dealer + listing walkthrough for the souq-sayarat car marketplace. Run requests top to bottom — each one saves IDs/tokens into collection variables that later requests use automatically. Covers registration, login, ownership checks, the FREE-tier listing quota (the monetization gate), saving/favoriting listings, editing a published listing (including the sold-listing edit lock), boosting a listing (with the sold-listing boost lock), deleting a listing, and in-app buyer/dealer messaging (conversation reuse, unread counts, read receipts, participant-only access). Image upload is not covered here since multipart file upload isn't portable across machines — see conversation/README for manual curl steps.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -17,7 +17,12 @@
     { "key": "boostDealerToken", "value": "" },
     { "key": "boostListingId", "value": "" },
     { "key": "deleteDealerToken", "value": "" },
-    { "key": "deleteListingId", "value": "" }
+    { "key": "deleteListingId", "value": "" },
+    { "key": "msgSellerToken", "value": "" },
+    { "key": "msgBuyerToken", "value": "" },
+    { "key": "msgOtherToken", "value": "" },
+    { "key": "msgListingId", "value": "" },
+    { "key": "conversationId", "value": "" }
   ],
   "item": [
     {
@@ -1060,6 +1065,431 @@
         "method": "DELETE",
         "header": [{ "key": "Authorization", "value": "Bearer {{deleteDealerToken}}" }],
         "url": "{{baseUrl}}/api/listings/999999999"
+      }
+    },
+    {
+      "name": "51. Register Message-Test Seller",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('msgSellerToken', body.token);",
+              "pm.test('created', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Hama Msg Seller\",\n  \"email\": \"msgSeller.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Hama\"\n}"
+        },
+        "url": "{{baseUrl}}/api/dealers"
+      }
+    },
+    {
+      "name": "52. Register Message-Test Buyer",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('msgBuyerToken', body.token);",
+              "pm.test('created', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Hama Msg Buyer\",\n  \"email\": \"msgBuyer.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Hama\"\n}"
+        },
+        "url": "{{baseUrl}}/api/dealers"
+      }
+    },
+    {
+      "name": "53. Register Message-Test Other Dealer (non-participant)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('msgOtherToken', body.token);",
+              "pm.test('created', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Hama Msg Other\",\n  \"email\": \"msgOther.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Hama\"\n}"
+        },
+        "url": "{{baseUrl}}/api/dealers"
+      }
+    },
+    {
+      "name": "54. Create Listing for Messaging Tests (Seller)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('msgListingId', body.id);",
+              "pm.test('created', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{msgSellerToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"make\": \"Honda\",\n  \"model\": \"Civic\",\n  \"year\": 2019,\n  \"priceUsd\": 11000,\n  \"mileageKm\": 40000,\n  \"city\": \"Hama\"\n}"
+        },
+        "url": "{{baseUrl}}/api/listings"
+      }
+    },
+    {
+      "name": "55. Seller Messages Own Listing (expect 409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('conflict', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{msgSellerToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message\": \"hi myself\"\n}"
+        },
+        "url": "{{baseUrl}}/api/listings/{{msgListingId}}/conversations"
+      }
+    },
+    {
+      "name": "56. Start Conversation without auth (expect 401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('unauthorized', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message\": \"hi\"\n}"
+        },
+        "url": "{{baseUrl}}/api/listings/{{msgListingId}}/conversations"
+      }
+    },
+    {
+      "name": "57. Buyer Starts Conversation (expect 201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('conversationId', body.id);",
+              "pm.test('created', () => pm.response.to.have.status(201));",
+              "pm.test('other party is the seller', () => pm.expect(body.otherPartyName).to.eql('Hama Msg Seller'));",
+              "pm.test('preview matches', () => pm.expect(body.lastMessagePreview).to.eql('Is this still available?'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{msgBuyerToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message\": \"Is this still available?\"\n}"
+        },
+        "url": "{{baseUrl}}/api/listings/{{msgListingId}}/conversations"
+      }
+    },
+    {
+      "name": "58. Buyer Sends Second Message (expect same conversation reused)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('same conversation id', () => pm.expect(body.id).to.eql(pm.collectionVariables.get('conversationId')));",
+              "pm.test('preview updated', () => pm.expect(body.lastMessagePreview).to.eql('Also, does it have AC?'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{msgBuyerToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message\": \"Also, does it have AC?\"\n}"
+        },
+        "url": "{{baseUrl}}/api/listings/{{msgListingId}}/conversations"
+      }
+    },
+    {
+      "name": "59. Non-Participant Reads Messages (expect 403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('forbidden', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{msgOtherToken}}" }],
+        "url": "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
+      }
+    },
+    {
+      "name": "60. Non-Participant Replies (expect 403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('forbidden', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{msgOtherToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message\": \"butting in\"\n}"
+        },
+        "url": "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
+      }
+    },
+    {
+      "name": "61. Get Messages without auth (expect 401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('unauthorized', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
+      }
+    },
+    {
+      "name": "62. Seller Lists Conversations (expect unreadCount=2)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const body = pm.response.json();",
+              "const conv = body.content.find(c => c.id === pm.collectionVariables.get('conversationId'));",
+              "pm.test('ok', () => pm.response.to.have.status(200));",
+              "pm.test('found in list', () => pm.expect(conv).to.not.be.undefined);",
+              "pm.test('unread=2', () => pm.expect(conv.unreadCount).to.eql(2));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{msgSellerToken}}" }],
+        "url": "{{baseUrl}}/api/conversations"
+      }
+    },
+    {
+      "name": "63. Seller Reads Messages (marks read, expect 2 messages)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('ok', () => pm.response.to.have.status(200));",
+              "pm.test('2 messages', () => pm.expect(body.totalElements).to.eql(2));",
+              "pm.test('not mine', () => pm.expect(body.content.every(m => m.mine === false)).to.be.true);",
+              "pm.test('chronological order', () => pm.expect(body.content[0].body).to.eql('Is this still available?'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{msgSellerToken}}" }],
+        "url": "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
+      }
+    },
+    {
+      "name": "64. Seller Lists Conversations Again (expect unreadCount=0 after reading)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const body = pm.response.json();",
+              "const conv = body.content.find(c => c.id === pm.collectionVariables.get('conversationId'));",
+              "pm.test('unread=0', () => pm.expect(conv.unreadCount).to.eql(0));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{msgSellerToken}}" }],
+        "url": "{{baseUrl}}/api/conversations"
+      }
+    },
+    {
+      "name": "65. Seller Replies",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('created', () => pm.response.to.have.status(201));",
+              "pm.test('mine for seller', () => pm.expect(body.mine).to.eql(true));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{msgSellerToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message\": \"Yes, still available!\"\n}"
+        },
+        "url": "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
+      }
+    },
+    {
+      "name": "66. Buyer Lists Conversations (expect unreadCount=1, other party=seller)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const body = pm.response.json();",
+              "const conv = body.content.find(c => c.id === pm.collectionVariables.get('conversationId'));",
+              "pm.test('found', () => pm.expect(conv).to.not.be.undefined);",
+              "pm.test('unread=1', () => pm.expect(conv.unreadCount).to.eql(1));",
+              "pm.test('other party is seller', () => pm.expect(conv.otherPartyName).to.eql('Hama Msg Seller'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{msgBuyerToken}}" }],
+        "url": "{{baseUrl}}/api/conversations"
+      }
+    },
+    {
+      "name": "67. Reply to Nonexistent Conversation (expect 404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('not found', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{msgBuyerToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message\": \"hi\"\n}"
+        },
+        "url": "{{baseUrl}}/api/conversations/999999999/messages"
+      }
+    },
+    {
+      "name": "68. Reply with Blank Message (expect 400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('bad request', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{msgBuyerToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message\": \"\"\n}"
+        },
+        "url": "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
       }
     }
   ]
