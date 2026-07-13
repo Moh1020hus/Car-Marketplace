@@ -5,7 +5,6 @@ import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 
 public record ListingRequest(
-        @NotNull Long dealerId,
         @NotBlank String make,
         @NotBlank String model,
         @NotNull @Min(1950) Integer year,

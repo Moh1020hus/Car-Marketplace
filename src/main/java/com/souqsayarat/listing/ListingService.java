@@ -33,8 +33,8 @@ public class ListingService {
     }
 
     @Transactional
-    ListingResponse create(ListingRequest request) {
-        Dealer dealer = dealerRepository.findById(request.dealerId())
+    ListingResponse create(ListingRequest request, Long dealerId) {
+        Dealer dealer = dealerRepository.findById(dealerId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Dealer not found"));
 
         long activeCount = listingRepository.countByDealerIdAndStatus(dealer.getId(), ListingStatus.ACTIVE);
@@ -58,8 +58,11 @@ public class ListingService {
     }
 
     @Transactional
-    ListingResponse markSold(Long id) {
+    ListingResponse markSold(Long id, Long dealerId) {
         Listing listing = findActiveOrThrow(id);
+        if (!listing.getDealer().getId().equals(dealerId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not your listing");
+        }
         listing.setStatus(ListingStatus.SOLD);
         return ListingResponse.from(listing);
     }

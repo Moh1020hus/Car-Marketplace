@@ -9,13 +9,13 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
-  security:
-    user:
-      name: admin
-      password: change-me
 
 server:
   port: 8080
+
+jwt:
+  secret: "change-me-to-a-random-32-byte-minimum-secret-before-deploying"
+  expiration-minutes: 1440
 
 management:
   endpoints:

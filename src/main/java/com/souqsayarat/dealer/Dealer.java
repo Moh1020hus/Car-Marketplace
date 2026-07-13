@@ -21,6 +21,12 @@ public class Dealer {
     @Column(nullable = false, length = 200)
     private String name;
 
+    @Column(nullable = false, length = 255)
+    private String email;
+
+    @Column(name = "password_hash", nullable = false, length = 100)
+    private String passwordHash;
+
     @Column(nullable = false, length = 30)
     private String phone;
 

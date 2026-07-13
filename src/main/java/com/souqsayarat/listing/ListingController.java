@@ -1,9 +1,11 @@
 package com.souqsayarat.listing;
 
+import com.souqsayarat.auth.DealerPrincipal;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -39,12 +41,13 @@ public class ListingController {
     }
 
     @PostMapping
-    public ResponseEntity<ListingResponse> create(@Valid @RequestBody ListingRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(listingService.create(request));
+    public ResponseEntity<ListingResponse> create(
+            @Valid @RequestBody ListingRequest request, @AuthenticationPrincipal DealerPrincipal principal) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(listingService.create(request, principal.dealerId()));
     }
 
     @PostMapping("/{id}/mark-sold")
-    public ListingResponse markSold(@PathVariable Long id) {
-        return listingService.markSold(id);
+    public ListingResponse markSold(@PathVariable Long id, @AuthenticationPrincipal DealerPrincipal principal) {
+        return listingService.markSold(id, principal.dealerId());
     }
 }
