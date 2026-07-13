@@ -405,6 +405,135 @@
         "method": "GET",
         "url": "{{baseUrl}}/api/listings/999999999"
       }
+    },
+    {
+      "name": "20. Save Listing without auth (expect 401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('unauthorized', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/saved-listings/{{listingId}}"
+      }
+    },
+    {
+      "name": "21. Save Listing as Dealer A",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('saved', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{dealerAToken}}" }],
+        "url": "{{baseUrl}}/api/saved-listings/{{listingId}}"
+      }
+    },
+    {
+      "name": "22. Save Same Listing Again (idempotent, expect 204)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('still 204, no duplicate error', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{dealerAToken}}" }],
+        "url": "{{baseUrl}}/api/saved-listings/{{listingId}}"
+      }
+    },
+    {
+      "name": "23. List Saved Listings (expect exactly 1, not 2, despite saving twice)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('ok', () => pm.response.to.have.status(200));",
+              "pm.test('exactly one saved listing', () => pm.expect(body.totalElements).to.eql(1));",
+              "pm.test('it is the saved listing', () => pm.expect(body.content[0].listing.id).to.eql(pm.collectionVariables.get('listingId')));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{dealerAToken}}" }],
+        "url": "{{baseUrl}}/api/saved-listings"
+      }
+    },
+    {
+      "name": "24. Unsave Listing as Dealer A",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('unsaved', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{dealerAToken}}" }],
+        "url": "{{baseUrl}}/api/saved-listings/{{listingId}}"
+      }
+    },
+    {
+      "name": "25. List Saved Listings After Unsave (expect empty)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('empty', () => pm.expect(body.totalElements).to.eql(0));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{dealerAToken}}" }],
+        "url": "{{baseUrl}}/api/saved-listings"
+      }
+    },
+    {
+      "name": "26. Save Nonexistent Listing (expect 404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('not found', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{dealerAToken}}" }],
+        "url": "{{baseUrl}}/api/saved-listings/999999999"
+      }
     }
   ]
 }

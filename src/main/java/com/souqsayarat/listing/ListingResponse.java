@@ -17,7 +17,7 @@ public record ListingResponse(
         boolean boosted,
         Instant createdAt
 ) {
-    static ListingResponse from(Listing listing) {
+    public static ListingResponse from(Listing listing) {
         return new ListingResponse(
                 listing.getId(),
                 listing.getDealer().getId(),
