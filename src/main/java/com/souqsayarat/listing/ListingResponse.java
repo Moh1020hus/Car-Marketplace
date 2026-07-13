@@ -1,0 +1,36 @@
+package com.souqsayarat.listing;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+
+public record ListingResponse(
+        Long id,
+        Long dealerId,
+        String make,
+        String model,
+        Integer year,
+        BigDecimal priceUsd,
+        Integer mileageKm,
+        String city,
+        String description,
+        ListingStatus status,
+        boolean boosted,
+        Instant createdAt
+) {
+    static ListingResponse from(Listing listing) {
+        return new ListingResponse(
+                listing.getId(),
+                listing.getDealer().getId(),
+                listing.getMake(),
+                listing.getModel(),
+                listing.getYear(),
+                listing.getPriceUsd(),
+                listing.getMileageKm(),
+                listing.getCity(),
+                listing.getDescription(),
+                listing.getStatus(),
+                listing.isBoosted(),
+                listing.getCreatedAt()
+        );
+    }
+}

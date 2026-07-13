@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: souq-sayarat
+  datasource:
+    url: jdbc:postgresql://localhost:5432/souq_sayarat
+    username: souq_sayarat
+    password: change-me
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  security:
+    user:
+      name: admin
+      password: change-me
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

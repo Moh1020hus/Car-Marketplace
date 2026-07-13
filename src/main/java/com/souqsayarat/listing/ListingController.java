@@ -1,0 +1,50 @@
+package com.souqsayarat.listing;
+
+import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/listings")
+public class ListingController {
+
+    private final ListingService listingService;
+
+    public ListingController(ListingService listingService) {
+        this.listingService = listingService;
+    }
+
+    @GetMapping
+    public Page<ListingResponse> search(
+            @RequestParam(required = false) String make,
+            @RequestParam(required = false) String model,
+            @RequestParam(required = false) String city,
+            @RequestParam(required = false) Double minPrice,
+            @RequestParam(required = false) Double maxPrice,
+            @RequestParam(required = false) Integer minYear,
+            @RequestParam(required = false) Integer maxYear,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        ListingSearchCriteria criteria = new ListingSearchCriteria(
+                make, model, city, minPrice, maxPrice, minYear, maxYear);
+        return listingService.search(criteria, page, Math.min(size, 100));
+    }
+
+    @GetMapping("/{id}")
+    public ListingResponse get(@PathVariable Long id) {
+        return listingService.get(id);
+    }
+
+    @PostMapping
+    public ResponseEntity<ListingResponse> create(@Valid @RequestBody ListingRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(listingService.create(request));
+    }
+
+    @PostMapping("/{id}/mark-sold")
+    public ListingResponse markSold(@PathVariable Long id) {
+        return listingService.markSold(id);
+    }
+}
