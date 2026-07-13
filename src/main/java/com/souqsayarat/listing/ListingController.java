@@ -46,6 +46,12 @@ public class ListingController {
         return ResponseEntity.status(HttpStatus.CREATED).body(listingService.create(request, principal.dealerId()));
     }
 
+    @PutMapping("/{id}")
+    public ListingResponse update(
+            @PathVariable Long id, @Valid @RequestBody ListingRequest request, @AuthenticationPrincipal DealerPrincipal principal) {
+        return listingService.update(id, request, principal.dealerId());
+    }
+
     @PostMapping("/{id}/mark-sold")
     public ListingResponse markSold(@PathVariable Long id, @AuthenticationPrincipal DealerPrincipal principal) {
         return listingService.markSold(id, principal.dealerId());

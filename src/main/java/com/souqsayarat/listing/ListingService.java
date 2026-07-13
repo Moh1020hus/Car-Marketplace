@@ -67,6 +67,28 @@ public class ListingService {
     }
 
     @Transactional
+    ListingResponse update(Long id, ListingRequest request, Long dealerId) {
+        Listing listing = findActiveOrThrow(id);
+        if (!listing.getDealer().getId().equals(dealerId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not your listing");
+        }
+        if (listing.getStatus() != ListingStatus.ACTIVE) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Cannot edit a listing with status %s".formatted(listing.getStatus()));
+        }
+
+        listing.setMake(request.make());
+        listing.setModel(request.model());
+        listing.setYear(request.year());
+        listing.setPriceUsd(request.priceUsd());
+        listing.setMileageKm(request.mileageKm());
+        listing.setCity(request.city());
+        listing.setDescription(request.description());
+
+        return ListingResponse.from(listing);
+    }
+
+    @Transactional
     ListingResponse markSold(Long id, Long dealerId) {
         Listing listing = findActiveOrThrow(id);
         if (!listing.getDealer().getId().equals(dealerId)) {
