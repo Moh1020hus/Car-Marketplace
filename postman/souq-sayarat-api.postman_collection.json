@@ -1,0 +1,410 @@
+{
+  "info": {
+    "name": "souq-sayarat API",
+    "description": "Dealer + listing walkthrough for the souq-sayarat car marketplace. Run requests top to bottom — each one saves IDs/tokens into collection variables that later requests use automatically. Covers registration, login, ownership checks, and the FREE-tier listing quota (the monetization gate).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "dealerAId", "value": "" },
+    { "key": "dealerAEmail", "value": "" },
+    { "key": "dealerAToken", "value": "" },
+    { "key": "dealerBId", "value": "" },
+    { "key": "dealerBToken", "value": "" },
+    { "key": "listingId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/actuator/health"
+      }
+    },
+    {
+      "name": "2. Register Dealer A (FREE tier)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "pm.collectionVariables.set('dealerAEmail', `dealerA.${Date.now()}@example.com`);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('dealerAId', body.dealer.id);",
+              "pm.collectionVariables.set('dealerAToken', body.token);",
+              "pm.test('created', () => pm.response.to.have.status(201));",
+              "pm.test('tier is FREE', () => pm.expect(body.dealer.subscriptionTier).to.eql('FREE'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Damascus Auto\",\n  \"email\": \"{{dealerAEmail}}\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Damascus\"\n}"
+        },
+        "url": "{{baseUrl}}/api/dealers"
+      }
+    },
+    {
+      "name": "3. Register Dealer A Again (expect 409 duplicate email)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('conflict', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Damascus Auto\",\n  \"email\": \"{{dealerAEmail}}\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Damascus\"\n}"
+        },
+        "url": "{{baseUrl}}/api/dealers"
+      }
+    },
+    {
+      "name": "4. Register Dealer B",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('dealerBId', body.dealer.id);",
+              "pm.collectionVariables.set('dealerBToken', body.token);",
+              "pm.test('created', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Aleppo Motors\",\n  \"email\": \"dealerB.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Aleppo\"\n}"
+        },
+        "url": "{{baseUrl}}/api/dealers"
+      }
+    },
+    {
+      "name": "5. Login Dealer A (wrong password, expect 401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('unauthorized', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{dealerAEmail}}\",\n  \"password\": \"wrong-password\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "6. Login Dealer A (correct password, refreshes token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('dealerAToken', body.token);",
+              "pm.test('ok', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{dealerAEmail}}\",\n  \"password\": \"correct-horse\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "7. Create Listing without auth (expect 401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('unauthorized', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"make\": \"Toyota\",\n  \"model\": \"Corolla\",\n  \"year\": 2018,\n  \"priceUsd\": 12000,\n  \"mileageKm\": 60000,\n  \"city\": \"Damascus\",\n  \"description\": \"Well maintained\"\n}"
+        },
+        "url": "{{baseUrl}}/api/listings"
+      }
+    },
+    {
+      "name": "8. Create Listing (Dealer A)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('listingId', body.id);",
+              "pm.test('created, status=ACTIVE', () => {",
+              "  pm.response.to.have.status(201);",
+              "  pm.expect(body.status).to.eql('ACTIVE');",
+              "  pm.expect(body.dealerId).to.eql(pm.collectionVariables.get('dealerAId'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{dealerAToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"make\": \"Toyota\",\n  \"model\": \"Corolla\",\n  \"year\": 2018,\n  \"priceUsd\": 12000,\n  \"mileageKm\": 60000,\n  \"city\": \"Damascus\",\n  \"description\": \"Well maintained\"\n}"
+        },
+        "url": "{{baseUrl}}/api/listings"
+      }
+    },
+    {
+      "name": "9. Search Listings (public, filter by make)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('ok, contains our listing', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(body.content.some(l => l.id === pm.collectionVariables.get('listingId'))).to.be.true;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/listings?make=Toyota&city=Damascus"
+      }
+    },
+    {
+      "name": "10. Get Listing by ID (public)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('ok', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/listings/{{listingId}}"
+      }
+    },
+    {
+      "name": "11. Mark Sold as Dealer B (expect 403, not their listing)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('forbidden', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{dealerBToken}}" }],
+        "url": "{{baseUrl}}/api/listings/{{listingId}}/mark-sold"
+      }
+    },
+    {
+      "name": "12. Mark Sold as Dealer A (expect 200, status=SOLD)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('status=SOLD', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(body.status).to.eql('SOLD');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{dealerAToken}}" }],
+        "url": "{{baseUrl}}/api/listings/{{listingId}}/mark-sold"
+      }
+    },
+    {
+      "name": "13. Create Active Listing #1/5 (Dealer A)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{dealerAToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"make\": \"Kia\",\n  \"model\": \"Sportage\",\n  \"year\": 2019,\n  \"priceUsd\": 15000,\n  \"mileageKm\": 40000,\n  \"city\": \"Damascus\",\n  \"description\": \"Quota filler 1\"\n}"
+        },
+        "url": "{{baseUrl}}/api/listings"
+      }
+    },
+    {
+      "name": "14. Create Active Listing #2/5 (Dealer A)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{dealerAToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"make\": \"Kia\",\n  \"model\": \"Sportage\",\n  \"year\": 2019,\n  \"priceUsd\": 15000,\n  \"mileageKm\": 40000,\n  \"city\": \"Damascus\",\n  \"description\": \"Quota filler 2\"\n}"
+        },
+        "url": "{{baseUrl}}/api/listings"
+      }
+    },
+    {
+      "name": "15. Create Active Listing #3/5 (Dealer A)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{dealerAToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"make\": \"Kia\",\n  \"model\": \"Sportage\",\n  \"year\": 2019,\n  \"priceUsd\": 15000,\n  \"mileageKm\": 40000,\n  \"city\": \"Damascus\",\n  \"description\": \"Quota filler 3\"\n}"
+        },
+        "url": "{{baseUrl}}/api/listings"
+      }
+    },
+    {
+      "name": "16. Create Active Listing #4/5 (Dealer A)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{dealerAToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"make\": \"Kia\",\n  \"model\": \"Sportage\",\n  \"year\": 2019,\n  \"priceUsd\": 15000,\n  \"mileageKm\": 40000,\n  \"city\": \"Damascus\",\n  \"description\": \"Quota filler 4\"\n}"
+        },
+        "url": "{{baseUrl}}/api/listings"
+      }
+    },
+    {
+      "name": "17. Create Active Listing #5/5 (Dealer A, hits FREE cap)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('created', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{dealerAToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"make\": \"Kia\",\n  \"model\": \"Sportage\",\n  \"year\": 2019,\n  \"priceUsd\": 15000,\n  \"mileageKm\": 40000,\n  \"city\": \"Damascus\",\n  \"description\": \"Quota filler 5\"\n}"
+        },
+        "url": "{{baseUrl}}/api/listings"
+      }
+    },
+    {
+      "name": "18. Create 6th Listing (expect 402 quota exceeded)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('payment required, upsell to paid tier', () => pm.response.to.have.status(402));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{dealerAToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"make\": \"Kia\",\n  \"model\": \"Sportage\",\n  \"year\": 2019,\n  \"priceUsd\": 15000,\n  \"mileageKm\": 40000,\n  \"city\": \"Damascus\",\n  \"description\": \"Should be rejected\"\n}"
+        },
+        "url": "{{baseUrl}}/api/listings"
+      }
+    },
+    {
+      "name": "19. Get Nonexistent Listing (expect 404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('not found', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/listings/999999999"
+      }
+    }
+  ]
+}
