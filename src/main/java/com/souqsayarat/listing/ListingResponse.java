@@ -15,9 +15,14 @@ public record ListingResponse(
         String description,
         ListingStatus status,
         boolean boosted,
-        Instant createdAt
+        Instant createdAt,
+        String coverImageUrl
 ) {
     public static ListingResponse from(Listing listing) {
+        return from(listing, null);
+    }
+
+    public static ListingResponse from(Listing listing, String coverImageUrl) {
         return new ListingResponse(
                 listing.getId(),
                 listing.getDealer().getId(),
@@ -30,7 +35,8 @@ public record ListingResponse(
                 listing.getDescription(),
                 listing.getStatus(),
                 listing.isBoosted(),
-                listing.getCreatedAt()
+                listing.getCreatedAt(),
+                coverImageUrl
         );
     }
 }

@@ -10,26 +10,35 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+import java.util.Map;
+
 @Service
 public class ListingService {
 
     private final ListingRepository listingRepository;
     private final DealerRepository dealerRepository;
+    private final ListingImageService listingImageService;
 
-    public ListingService(ListingRepository listingRepository, DealerRepository dealerRepository) {
+    public ListingService(ListingRepository listingRepository, DealerRepository dealerRepository,
+                           ListingImageService listingImageService) {
         this.listingRepository = listingRepository;
         this.dealerRepository = dealerRepository;
+        this.listingImageService = listingImageService;
     }
 
     Page<ListingResponse> search(ListingSearchCriteria criteria, int page, int size) {
         Sort sort = Sort.by(Sort.Order.desc("boosted"), Sort.Order.desc("createdAt"));
         Page<Listing> results = listingRepository.findAll(
                 ListingSpecifications.matches(criteria), PageRequest.of(page, size, sort));
-        return results.map(ListingResponse::from);
+        Map<Long, String> coverImageUrls = listingImageService.coverImageUrls(results.getContent());
+        return results.map(listing -> ListingResponse.from(listing, coverImageUrls.get(listing.getId())));
     }
 
     ListingResponse get(Long id) {
-        return ListingResponse.from(findActiveOrThrow(id));
+        Listing listing = findActiveOrThrow(id);
+        Map<Long, String> coverImageUrls = listingImageService.coverImageUrls(List.of(listing));
+        return ListingResponse.from(listing, coverImageUrls.get(listing.getId()));
     }
 
     @Transactional
