@@ -56,4 +56,15 @@ public class ListingController {
     public ListingResponse markSold(@PathVariable Long id, @AuthenticationPrincipal DealerPrincipal principal) {
         return listingService.markSold(id, principal.dealerId());
     }
+
+    @PostMapping("/{id}/boost")
+    public ListingResponse boost(@PathVariable Long id, @AuthenticationPrincipal DealerPrincipal principal) {
+        return listingService.boost(id, principal.dealerId());
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id, @AuthenticationPrincipal DealerPrincipal principal) {
+        listingService.delete(id, principal.dealerId());
+        return ResponseEntity.noContent().build();
+    }
 }

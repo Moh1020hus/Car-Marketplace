@@ -10,11 +10,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
 @Service
 public class ListingService {
+
+    private static final Duration BOOST_DURATION = Duration.ofDays(7);
 
     private final ListingRepository listingRepository;
     private final DealerRepository dealerRepository;
@@ -96,6 +100,35 @@ public class ListingService {
         }
         listing.setStatus(ListingStatus.SOLD);
         return ListingResponse.from(listing);
+    }
+
+    @Transactional
+    ListingResponse boost(Long id, Long dealerId) {
+        Listing listing = findActiveOrThrow(id);
+        if (!listing.getDealer().getId().equals(dealerId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not your listing");
+        }
+        if (listing.getStatus() != ListingStatus.ACTIVE) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Cannot boost a listing with status %s".formatted(listing.getStatus()));
+        }
+
+        listing.setBoosted(true);
+        listing.setBoostedUntil(Instant.now().plus(BOOST_DURATION));
+
+        return ListingResponse.from(listing);
+    }
+
+    @Transactional
+    void delete(Long id, Long dealerId) {
+        Listing listing = findActiveOrThrow(id);
+        if (!listing.getDealer().getId().equals(dealerId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not your listing");
+        }
+
+        List<String> imageKeys = listingImageService.removeImageRecords(id);
+        listingRepository.delete(listing);
+        listingImageService.deleteFromStorageAfterCommit(imageKeys);
     }
 
     private Listing findActiveOrThrow(Long id) {

@@ -4,6 +4,8 @@ import com.souqsayarat.storage.ImageStorageService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -63,8 +65,31 @@ public class ListingImageService {
         ListingImage image = listingImageRepository.findByIdAndListingId(imageId, listingId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Image not found"));
 
-        imageStorageService.delete(image.getStorageKey());
         listingImageRepository.delete(image);
+        deleteFromStorageAfterCommit(List.of(image.getStorageKey()));
+    }
+
+    List<String> removeImageRecords(Long listingId) {
+        List<ListingImage> images = listingImageRepository.findAllByListingIdOrderBySortOrderAsc(listingId);
+        List<String> keys = images.stream().map(ListingImage::getStorageKey).toList();
+        listingImageRepository.deleteAll(images);
+        return keys;
+    }
+
+    void deleteFromStorageAfterCommit(List<String> keys) {
+        if (keys.isEmpty()) {
+            return;
+        }
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            keys.forEach(imageStorageService::delete);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                keys.forEach(imageStorageService::delete);
+            }
+        });
     }
 
     Map<Long, String> coverImageUrls(List<Listing> listings) {
