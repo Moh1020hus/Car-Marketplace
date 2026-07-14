@@ -1,10 +1,13 @@
 package com.souqsayarat.storage;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import software.amazon.awssdk.awscore.exception.AwsServiceException;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
@@ -20,6 +23,8 @@ import java.net.URI;
 @EnableConfigurationProperties(StorageProperties.class)
 public class StorageConfig {
 
+    private static final Logger log = LoggerFactory.getLogger(StorageConfig.class);
+
     @Bean
     S3Client s3Client(StorageProperties properties) {
         return S3Client.builder()
@@ -34,14 +39,30 @@ public class StorageConfig {
     @Bean
     ApplicationRunner ensureBucketExists(S3Client s3Client, StorageProperties properties) {
         return (ApplicationArguments args) -> {
+            if (!properties.autoCreateBucket()) {
+                // Production: the bucket is expected to already exist and its access is
+                // managed by the provider. Don't try to create it or set a public policy.
+                log.info("storage.s3.auto-create-bucket=false; skipping bucket bootstrap for '{}'",
+                        properties.bucket());
+                return;
+            }
             try {
                 s3Client.headBucket(HeadBucketRequest.builder().bucket(properties.bucket()).build());
             } catch (NoSuchBucketException e) {
                 s3Client.createBucket(CreateBucketRequest.builder().bucket(properties.bucket()).build());
-                s3Client.putBucketPolicy(PutBucketPolicyRequest.builder()
-                        .bucket(properties.bucket())
-                        .policy(publicReadPolicy(properties.bucket()))
-                        .build());
+                try {
+                    s3Client.putBucketPolicy(PutBucketPolicyRequest.builder()
+                            .bucket(properties.bucket())
+                            .policy(publicReadPolicy(properties.bucket()))
+                            .build());
+                } catch (AwsServiceException policyError) {
+                    // Real S3-compatible providers often reject anonymous bucket policies
+                    // (e.g. AWS Block Public Access). The bucket still exists; log and continue
+                    // so startup isn't blocked — manage public access via the provider instead.
+                    log.warn("Created bucket '{}' but could not set public-read policy ({}). "
+                                    + "Configure public read access via your storage provider.",
+                            properties.bucket(), policyError.getMessage());
+                }
             }
         };
     }

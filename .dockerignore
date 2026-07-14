@@ -1,0 +1,24 @@
+# Build output (the image builds the jar itself)
+target/
+
+# Version control & IDE
+.git/
+.gitignore
+.idea/
+.vscode/
+*.iml
+
+# Flutter mobile app — not part of the backend image
+mobile/
+
+# Docs, session notes, local env
+docs/
+*.md
+.env
+.env.local
+
+# Maven wrapper cruft (image uses the maven base image, not the wrapper)
+.mvn/wrapper/maven-wrapper.jar
+
+# Postman collection
+postman/

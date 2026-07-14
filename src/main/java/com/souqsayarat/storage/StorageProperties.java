@@ -9,6 +9,7 @@ public record StorageProperties(
         String bucket,
         String accessKey,
         String secretKey,
-        String publicBaseUrl
+        String publicBaseUrl,
+        boolean autoCreateBucket
 ) {
 }
