@@ -11,6 +11,10 @@ public record ListingRequest(
         @NotNull @Positive BigDecimal priceUsd,
         @NotNull @PositiveOrZero Integer mileageKm,
         @NotBlank String city,
-        String description
+        String description,
+        Condition condition,
+        FuelType fuelType,
+        Transmission transmission,
+        BodyType bodyType
 ) {
 }

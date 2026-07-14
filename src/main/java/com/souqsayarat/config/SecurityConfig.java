@@ -28,6 +28,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.GET, "/api/listings/mine", "/api/listings/recommended").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/listings/**", "/api/dealers/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/dealers", "/api/auth/login").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()

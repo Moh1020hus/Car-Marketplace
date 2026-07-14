@@ -10,10 +10,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class ListingService {
@@ -23,18 +26,73 @@ public class ListingService {
     private final ListingRepository listingRepository;
     private final DealerRepository dealerRepository;
     private final ListingImageService listingImageService;
+    private final SearchHistoryRepository searchHistoryRepository;
 
     public ListingService(ListingRepository listingRepository, DealerRepository dealerRepository,
-                           ListingImageService listingImageService) {
+                           ListingImageService listingImageService, SearchHistoryRepository searchHistoryRepository) {
         this.listingRepository = listingRepository;
         this.dealerRepository = dealerRepository;
         this.listingImageService = listingImageService;
+        this.searchHistoryRepository = searchHistoryRepository;
     }
 
     Page<ListingResponse> search(ListingSearchCriteria criteria, int page, int size) {
         Sort sort = Sort.by(Sort.Order.desc("boosted"), Sort.Order.desc("createdAt"));
         Page<Listing> results = listingRepository.findAll(
                 ListingSpecifications.matches(criteria), PageRequest.of(page, size, sort));
+        Map<Long, String> coverImageUrls = listingImageService.coverImageUrls(results.getContent());
+        return results.map(listing -> ListingResponse.from(listing, coverImageUrls.get(listing.getId())));
+    }
+
+    @Transactional
+    void recordSearch(Long dealerId, ListingSearchCriteria criteria) {
+        boolean hasSignal = (criteria.city() != null && !criteria.city().isBlank())
+                || criteria.minPrice() != null || criteria.maxPrice() != null
+                || (criteria.make() != null && !criteria.make().isBlank());
+        if (!hasSignal) {
+            return;
+        }
+
+        SearchHistory entry = new SearchHistory();
+        entry.setDealer(dealerRepository.getReferenceById(dealerId));
+        entry.setCity(criteria.city());
+        entry.setMinPrice(criteria.minPrice() == null ? null : BigDecimal.valueOf(criteria.minPrice()));
+        entry.setMaxPrice(criteria.maxPrice() == null ? null : BigDecimal.valueOf(criteria.maxPrice()));
+        searchHistoryRepository.save(entry);
+    }
+
+    Page<ListingResponse> recommended(Long dealerId, int page, int size) {
+        Dealer dealer = dealerRepository.findById(dealerId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Dealer not found"));
+        List<SearchHistory> history = searchHistoryRepository.findTop20ByDealerIdOrderByCreatedAtDesc(dealerId);
+
+        Set<String> preferredCities = history.stream()
+                .map(SearchHistory::getCity)
+                .filter(city -> city != null && !city.isBlank())
+                .map(String::toLowerCase)
+                .collect(Collectors.toSet());
+        preferredCities.add(dealer.getCity().toLowerCase());
+
+        BigDecimal minPrice = history.stream()
+                .map(SearchHistory::getMinPrice).filter(java.util.Objects::nonNull)
+                .min(BigDecimal::compareTo).orElse(null);
+        BigDecimal maxPrice = history.stream()
+                .map(SearchHistory::getMaxPrice).filter(java.util.Objects::nonNull)
+                .max(BigDecimal::compareTo).orElse(null);
+        if (minPrice == null || maxPrice == null) {
+            minPrice = null;
+            maxPrice = null;
+        }
+
+        Page<Listing> results = listingRepository.findAll(
+                ListingSpecifications.recommended(preferredCities, minPrice, maxPrice), PageRequest.of(page, size));
+        Map<Long, String> coverImageUrls = listingImageService.coverImageUrls(results.getContent());
+        return results.map(listing -> ListingResponse.from(listing, coverImageUrls.get(listing.getId())));
+    }
+
+    Page<ListingResponse> mine(Long dealerId, int page, int size) {
+        Page<Listing> results = listingRepository.findByDealerIdOrderByBoostedDescCreatedAtDesc(
+                dealerId, PageRequest.of(page, size));
         Map<Long, String> coverImageUrls = listingImageService.coverImageUrls(results.getContent());
         return results.map(listing -> ListingResponse.from(listing, coverImageUrls.get(listing.getId())));
     }
@@ -66,6 +124,10 @@ public class ListingService {
         listing.setMileageKm(request.mileageKm());
         listing.setCity(request.city());
         listing.setDescription(request.description());
+        listing.setCondition(request.condition());
+        listing.setFuelType(request.fuelType());
+        listing.setTransmission(request.transmission());
+        listing.setBodyType(request.bodyType());
 
         return ListingResponse.from(listingRepository.save(listing));
     }
@@ -88,6 +150,10 @@ public class ListingService {
         listing.setMileageKm(request.mileageKm());
         listing.setCity(request.city());
         listing.setDescription(request.description());
+        listing.setCondition(request.condition());
+        listing.setFuelType(request.fuelType());
+        listing.setTransmission(request.transmission());
+        listing.setBodyType(request.bodyType());
 
         return ListingResponse.from(listing);
     }

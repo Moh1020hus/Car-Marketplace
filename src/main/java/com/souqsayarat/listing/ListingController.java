@@ -20,6 +20,7 @@ public class ListingController {
 
     @GetMapping
     public Page<ListingResponse> search(
+            @AuthenticationPrincipal DealerPrincipal principal,
             @RequestParam(required = false) String make,
             @RequestParam(required = false) String model,
             @RequestParam(required = false) String city,
@@ -27,12 +28,40 @@ public class ListingController {
             @RequestParam(required = false) Double maxPrice,
             @RequestParam(required = false) Integer minYear,
             @RequestParam(required = false) Integer maxYear,
+            @RequestParam(required = false) Integer minMileage,
+            @RequestParam(required = false) Integer maxMileage,
+            @RequestParam(required = false) Condition condition,
+            @RequestParam(required = false) FuelType fuelType,
+            @RequestParam(required = false) Transmission transmission,
+            @RequestParam(required = false) BodyType bodyType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
         ListingSearchCriteria criteria = new ListingSearchCriteria(
-                make, model, city, minPrice, maxPrice, minYear, maxYear);
+                make, model, city, minPrice, maxPrice, minYear, maxYear,
+                minMileage, maxMileage, condition, fuelType, transmission, bodyType);
+        if (principal != null) {
+            listingService.recordSearch(principal.dealerId(), criteria);
+        }
         return listingService.search(criteria, page, Math.min(size, 100));
+    }
+
+    @GetMapping("/recommended")
+    public Page<ListingResponse> recommended(
+            @AuthenticationPrincipal DealerPrincipal principal,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return listingService.recommended(principal.dealerId(), page, Math.min(size, 100));
+    }
+
+    @GetMapping("/mine")
+    public Page<ListingResponse> mine(
+            @AuthenticationPrincipal DealerPrincipal principal,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return listingService.mine(principal.dealerId(), page, Math.min(size, 100));
     }
 
     @GetMapping("/{id}")

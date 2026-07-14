@@ -46,6 +46,22 @@ public class Listing {
     private String description;
 
     @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private Condition condition;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "fuel_type", length = 20)
+    private FuelType fuelType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private Transmission transmission;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "body_type", length = 20)
+    private BodyType bodyType;
+
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private ListingStatus status = ListingStatus.ACTIVE;
 
