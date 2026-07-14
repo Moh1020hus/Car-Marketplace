@@ -1,0 +1,148 @@
+import 'package:flutter/material.dart';
+
+import '../../api/api_client.dart';
+
+class ChatMessage {
+  final int id;
+  final bool mine;
+  final String body;
+
+  ChatMessage({required this.id, required this.mine, required this.body});
+
+  factory ChatMessage.fromJson(Map<String, dynamic> json) {
+    return ChatMessage(
+      id: json['id'] as int,
+      mine: json['mine'] as bool,
+      body: json['body'] as String,
+    );
+  }
+}
+
+class ConversationScreen extends StatefulWidget {
+  final int conversationId;
+  final String title;
+
+  const ConversationScreen({super.key, required this.conversationId, required this.title});
+
+  @override
+  State<ConversationScreen> createState() => _ConversationScreenState();
+}
+
+class _ConversationScreenState extends State<ConversationScreen> {
+  final _messageController = TextEditingController();
+  late Future<List<ChatMessage>> _future;
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  @override
+  void dispose() {
+    _messageController.dispose();
+    super.dispose();
+  }
+
+  Future<List<ChatMessage>> _load() async {
+    final body = await ApiClient.instance.get('/api/conversations/${widget.conversationId}/messages');
+    final content = (body as Map<String, dynamic>)['content'] as List<dynamic>;
+    return content.map((item) => ChatMessage.fromJson(item as Map<String, dynamic>)).toList();
+  }
+
+  Future<void> _send() async {
+    final text = _messageController.text.trim();
+    if (text.isEmpty) return;
+    setState(() => _sending = true);
+    try {
+      await ApiClient.instance.post(
+        '/api/conversations/${widget.conversationId}/messages',
+        body: {'message': text},
+      );
+      _messageController.clear();
+      setState(() {
+        _future = _load();
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.title)),
+      body: Column(
+        children: [
+          Expanded(
+            child: FutureBuilder<List<ChatMessage>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final messages = snapshot.data ?? [];
+                if (messages.isEmpty) {
+                  return const Center(child: Text('Say hello!'));
+                }
+                return ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: messages.length,
+                  itemBuilder: (context, index) {
+                    final m = messages[index];
+                    return Align(
+                      alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
+                        decoration: BoxDecoration(
+                          color: m.mine
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Text(
+                          m.body,
+                          style: TextStyle(
+                            color: m.mine ? Theme.of(context).colorScheme.onPrimary : null,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _messageController,
+                      decoration: const InputDecoration(hintText: 'Type a message...'),
+                      onSubmitted: (_) => _send(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filled(
+                    onPressed: _sending ? null : _send,
+                    icon: const Icon(Icons.send),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
