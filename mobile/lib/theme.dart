@@ -21,6 +21,13 @@ class AppColors {
   static const feedCardLight = Color(0xFFF7F6F2);
   static const feedCardBorderDark = hairline;
   static const feedMetadata = metadata;
+
+  /// Skeleton placeholders (see widgets/skeleton.dart): base is the resting
+  /// bone color, highlight is the shimmer band swept across it.
+  static const skeletonBaseDark = Color(0xFF1C1E21);
+  static const skeletonHighlightDark = Color(0xFF26282C);
+  static const skeletonBaseLight = Color(0xFFE6E1D5);
+  static const skeletonHighlightLight = Color(0xFFF3EFE6);
 }
 
 class AppSpacing {
