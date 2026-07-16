@@ -1,0 +1,7 @@
+# Production-profile overrides. Generated API documentation is a development
+# aid; the endpoints are fully disabled in production.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

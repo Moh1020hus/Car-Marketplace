@@ -20,6 +20,10 @@ public class Listing {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Version
+    @Column(nullable = false)
+    private long version;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "dealer_id", nullable = false)
     private Dealer dealer;
@@ -77,6 +81,9 @@ public class Listing {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt = Instant.now();
 
+    /**
+     * Refreshes the modification timestamp immediately before Hibernate updates the row.
+     */
     @PreUpdate
     void onUpdate() {
         this.updatedAt = Instant.now();

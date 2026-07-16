@@ -6,6 +6,7 @@ class Listing {
   final String model;
   final int year;
   final String priceUsd;
+  final int? mileageKm;
   final String city;
   final bool boosted;
   final String status;
@@ -17,6 +18,7 @@ class Listing {
     required this.model,
     required this.year,
     required this.priceUsd,
+    required this.mileageKm,
     required this.city,
     required this.boosted,
     required this.status,
@@ -30,6 +32,7 @@ class Listing {
       model: json['model'] as String,
       year: json['year'] as int,
       priceUsd: json['priceUsd'].toString(),
+      mileageKm: (json['mileageKm'] as num?)?.toInt(),
       city: json['city'] as String,
       boosted: json['boosted'] as bool,
       status: json['status'] as String,

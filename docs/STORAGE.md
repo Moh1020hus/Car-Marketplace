@@ -11,9 +11,19 @@ Souq Sayarat uses **two storage tiers**, each suited to what it holds:
 
 ## How images flow
 
-1. `POST /api/listings/{id}/images` → `ImageStorageService.upload()` puts the bytes in the bucket under key `listings/{listingId}/{uuid}.{ext}` and returns the key.
-2. The key (not the bytes) is saved in Postgres as a `ListingImage` row.
-3. `ImageStorageService.publicUrl(key)` = `storage.s3.public-base-url` + `/` + key — the URL clients load the image from.
+1. `POST /api/listings/{id}/images` adapts the multipart file to the framework-neutral `ImageUpload` port.
+2. `JavaImageOptimizer` validates the encoded bytes, limits unsafe pixel dimensions, resizes oversized images while preserving aspect ratio, and compresses the result.
+3. `ImageStorageService.upload()` puts the optimized bytes in the bucket under key `listings/{listingId}/{uuid}.{ext}` and returns the key.
+4. The key (not the bytes) is saved in Postgres as a `ListingImage` row.
+5. `ImageStorageService.publicUrl(key)` builds the URL clients load directly from object storage or a CDN.
+
+**Display order.** Images list in `sortOrder` (upload order by default; the first image is the
+cover). The owner rewrites the order with `PUT /api/listings/{listingId}/images/order` and a body
+of `{"imageIds": [..]}` containing every image of the listing exactly once, in the desired order —
+anything else (missing, foreign, or duplicate ids) is a `400`. The response returns the images in
+their new order.
+
+JPEG output uses the configured lossy quality. Opaque PNG input can become a smaller JPEG, while PNG input with an alpha channel remains lossless PNG so transparency is preserved. WebP passes through unchanged because it is already compressed and the standard Java runtime does not include a WebP codec.
 
 The S3 client, its endpoint, and credentials live in `StorageConfig` / `StorageProperties`, driven entirely by the `storage.s3.*` properties. Nothing in the storage layer is MinIO-specific except the optional startup bootstrap (below).
 
@@ -31,6 +41,18 @@ Object-storage variables:
 | `STORAGE_S3_ACCESS_KEY` / `STORAGE_S3_SECRET_KEY` | Provider credentials |
 | `STORAGE_S3_PUBLIC_BASE_URL` | Public base URL images are served from (bucket URL, or a CDN in front) |
 | `STORAGE_S3_AUTO_CREATE_BUCKET` | `true` locally (MinIO); **`false` in production** |
+
+Image-optimization variables:
+
+| Env var | Meaning | Default |
+|---------|---------|---------|
+| `IMAGE_OPTIMIZATION_ENABLED` | Enables server-side resizing and recompression | `true` |
+| `IMAGE_OPTIMIZATION_MAX_WIDTH` | Maximum stored width in pixels | `1600` |
+| `IMAGE_OPTIMIZATION_MAX_HEIGHT` | Maximum stored height in pixels | `1200` |
+| `IMAGE_OPTIMIZATION_JPEG_QUALITY` | JPEG quality from greater than `0` through `1` | `0.82` |
+| `IMAGE_OPTIMIZATION_MAX_PIXELS` | Rejects JPEG/PNG images whose decoded dimensions exceed this pixel count | `40000000` |
+
+Keep optimization enabled in production. Lower JPEG quality saves more storage and bandwidth but reduces detail; values around `0.80` to `0.85` are a practical starting point for vehicle photos.
 
 ## Deploying against a real object-storage provider
 

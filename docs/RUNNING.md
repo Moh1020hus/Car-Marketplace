@@ -58,6 +58,11 @@ provider for deployment), copy [`.env.example`](../.env.example) to `.env` — D
 Compose reads it automatically. See [`STORAGE.md`](STORAGE.md) for the
 production object-storage switch.
 
+Local Compose runs with `SPRING_PROFILES_ACTIVE=dev`. Set
+`SPRING_PROFILES_ACTIVE=prod` in a deployed environment so startup rejects
+default secrets and localhost CORS settings. See
+[`PRODUCTION.md`](PRODUCTION.md) for the complete checklist.
+
 ## Running without Docker (local dev)
 
 Start just the dependencies in containers and run the app from your IDE / Maven:

@@ -16,10 +16,53 @@ spring:
 
 server:
   port: 8080
+  # Trust X-Forwarded-* headers from the TLS-terminating reverse proxy so the
+  # rate limiter keys on real client IPs and generated links use the public scheme.
+  forward-headers-strategy: framework
+
+app:
+  cors:
+    allowed-origin-patterns: ${CORS_ALLOWED_ORIGIN_PATTERNS:http://localhost:*,http://127.0.0.1:*}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    window: ${RATE_LIMIT_WINDOW:1m}
+    authentication-requests: ${RATE_LIMIT_AUTH_REQUESTS:20}
+    upload-requests: ${RATE_LIMIT_UPLOAD_REQUESTS:30}
+    message-requests: ${RATE_LIMIT_MESSAGE_REQUESTS:60}
+    write-requests: ${RATE_LIMIT_WRITE_REQUESTS:120}
 
 jwt:
   secret: ${JWT_SECRET:change-me-to-a-random-32-byte-minimum-secret-before-deploying}
-  expiration-minutes: ${JWT_EXPIRATION_MINUTES:1440}
+  # Access tokens are short-lived; clients stay signed in by rotating their
+  # 30-day refresh token via POST /api/auth/refresh.
+  expiration-minutes: ${JWT_EXPIRATION_MINUTES:15}
+
+notification:
+  # Verification-code delivery channel: 'log' (dev only, writes codes to the app log)
+  # or 'smtp' (requires spring.mail.* connection properties and notification.from).
+  channel: ${NOTIFICATION_CHANNEL:log}
+  from: ${NOTIFICATION_FROM:}
+  code-length: ${NOTIFICATION_CODE_LENGTH:6}
+
+google:
+  oauth:
+    # The Google Cloud OAuth *Web* client ID. Google Sign-In ID tokens are verified
+    # against this as their audience. Leave blank to disable the /api/auth/google
+    # endpoint (it returns 503 until configured).
+    client-id: ${GOOGLE_OAUTH_CLIENT_ID:}
+
+admin:
+  # Register a normal account first, then set this email once to grant ADMIN.
+  # Promotion is idempotent and runs at application startup.
+  bootstrap-email: ${ADMIN_BOOTSTRAP_EMAIL:}
+
+images:
+  optimization:
+    enabled: ${IMAGE_OPTIMIZATION_ENABLED:true}
+    max-width: ${IMAGE_OPTIMIZATION_MAX_WIDTH:1600}
+    max-height: ${IMAGE_OPTIMIZATION_MAX_HEIGHT:1200}
+    jpeg-quality: ${IMAGE_OPTIMIZATION_JPEG_QUALITY:0.82}
+    max-pixels: ${IMAGE_OPTIMIZATION_MAX_PIXELS:40000000}
 
 storage:
   s3:
@@ -39,3 +82,11 @@ management:
     web:
       exposure:
         include: health,info
+
+# Generated API docs (/v3/api-docs) and Swagger UI (/swagger-ui.html).
+# The prod profile disables both (application-prod.yml).
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html

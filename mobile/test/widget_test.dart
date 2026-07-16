@@ -7,7 +7,7 @@ void main() {
     await tester.pumpWidget(const SouqSayaratApp());
     await tester.pump();
 
-    expect(find.text('Souq Sayarat'), findsOneWidget);
-    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('سوق سيارات'), findsOneWidget);
+    expect(find.text('الرئيسية'), findsOneWidget);
   });
 }

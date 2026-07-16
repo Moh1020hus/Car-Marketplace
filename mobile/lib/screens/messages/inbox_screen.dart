@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
+import '../../l10n/api_error_messages.dart';
 import 'conversation_screen.dart';
 
 class ConversationSummary {
@@ -41,6 +42,9 @@ class InboxScreen extends StatefulWidget {
 
 class _InboxScreenState extends State<InboxScreen> {
   late Future<List<ConversationSummary>> _future;
+  bool _hasMore = false;
+  bool _loadingMore = false;
+  int _nextPage = 0;
 
   @override
   void initState() {
@@ -49,9 +53,43 @@ class _InboxScreenState extends State<InboxScreen> {
   }
 
   Future<List<ConversationSummary>> _load() async {
-    final body = await ApiClient.instance.get('/api/conversations');
-    final content = (body as Map<String, dynamic>)['content'] as List<dynamic>;
-    return content.map((item) => ConversationSummary.fromJson(item as Map<String, dynamic>)).toList();
+    final page = await ApiClient.instance.getPage<ConversationSummary>(
+      '/api/conversations',
+      query: {'page': 0, 'size': 20},
+      decodeItem: (item) =>
+          ConversationSummary.fromJson(item as Map<String, dynamic>),
+    );
+    _hasMore = page.hasNext;
+    _nextPage = page.number + 1;
+    return page.content;
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore) return;
+    setState(() => _loadingMore = true);
+    try {
+      final current = await _future;
+      final page = await ApiClient.instance.getPage<ConversationSummary>(
+        '/api/conversations',
+        query: {'page': _nextPage, 'size': 20},
+        decodeItem: (item) =>
+            ConversationSummary.fromJson(item as Map<String, dynamic>),
+      );
+      if (!mounted) return;
+      setState(() {
+        _hasMore = page.hasNext;
+        _nextPage = page.number + 1;
+        _future = Future.value([...current, ...page.content]);
+      });
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(localizedApiErrorWithReference(error))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
+    }
   }
 
   Future<void> _refresh() async {
@@ -64,7 +102,7 @@ class _InboxScreenState extends State<InboxScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Inbox')),
+      appBar: AppBar(title: const Text('الرسائل')),
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: FutureBuilder<List<ConversationSummary>>(
@@ -73,37 +111,79 @@ class _InboxScreenState extends State<InboxScreen> {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
             }
+            if (snapshot.hasError) {
+              return ListView(
+                padding: const EdgeInsets.all(24),
+                children: [
+                  const SizedBox(height: 64),
+                  Text(
+                    [
+                      localizedApiError(snapshot.error!),
+                      if (apiErrorReference(snapshot.error!) != null)
+                        apiErrorReference(snapshot.error!)!,
+                    ].join('\n'),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: _refresh,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('إعادة المحاولة'),
+                  ),
+                ],
+              );
+            }
             final conversations = snapshot.data ?? [];
             if (conversations.isEmpty) {
               return ListView(
                 children: const [
                   SizedBox(height: 80),
-                  Center(child: Text('No conversations yet.')),
+                  Center(child: Text('لا توجد محادثات بعد')),
                 ],
               );
             }
             return ListView.separated(
-              itemCount: conversations.length,
+              itemCount: conversations.length + (_hasMore ? 1 : 0),
               separatorBuilder: (_, __) => const Divider(height: 1),
               itemBuilder: (context, index) {
+                if (index == conversations.length) {
+                  return Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: OutlinedButton.icon(
+                      onPressed: _loadingMore ? null : _loadMore,
+                      icon: _loadingMore
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.expand_more_rounded),
+                      label: const Text('عرض المزيد'),
+                    ),
+                  );
+                }
                 final c = conversations[index];
                 return ListTile(
                   leading: CircleAvatar(
-                    child: Text(c.otherPartyName.isNotEmpty ? c.otherPartyName[0].toUpperCase() : '?'),
+                    child: Text(c.otherPartyName.isNotEmpty
+                        ? c.otherPartyName[0].toUpperCase()
+                        : '?'),
                   ),
                   title: Text(c.otherPartyName),
                   subtitle: Text(
-                    '${c.listingMake} ${c.listingModel} · ${c.lastMessagePreview ?? ''}',
+                    '${c.listingMake} ${c.listingModel} • ${c.lastMessagePreview ?? ''}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   trailing: c.unreadCount > 0
                       ? CircleAvatar(
                           radius: 11,
-                          backgroundColor: Theme.of(context).colorScheme.secondary,
+                          backgroundColor:
+                              Theme.of(context).colorScheme.secondary,
                           child: Text(
                             '${c.unreadCount}',
-                            style: const TextStyle(fontSize: 11, color: Colors.black),
+                            style: const TextStyle(
+                                fontSize: 11, color: Colors.black),
                           ),
                         )
                       : null,

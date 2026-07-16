@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
+import '../../l10n/api_error_messages.dart';
+import '../../l10n/arabic_labels.dart';
 import '../../models/listing.dart';
 import '../listing/add_edit_listing_screen.dart';
 import '../listing/listing_detail_screen.dart';
+import '../../widgets/listing_card.dart';
 
 class MyListingsScreen extends StatefulWidget {
   const MyListingsScreen({super.key});
@@ -14,6 +17,9 @@ class MyListingsScreen extends StatefulWidget {
 
 class _MyListingsScreenState extends State<MyListingsScreen> {
   late Future<List<Listing>> _future;
+  bool _hasMore = false;
+  bool _loadingMore = false;
+  int _nextPage = 0;
 
   @override
   void initState() {
@@ -22,9 +28,41 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   }
 
   Future<List<Listing>> _load() async {
-    final body = await ApiClient.instance.get('/api/listings/mine');
-    final content = (body as Map<String, dynamic>)['content'] as List<dynamic>;
-    return content.map((item) => Listing.fromJson(item as Map<String, dynamic>)).toList();
+    final page = await ApiClient.instance.getPage<Listing>(
+      '/api/listings/mine',
+      query: {'page': 0, 'size': 20},
+      decodeItem: (item) => Listing.fromJson(item as Map<String, dynamic>),
+    );
+    _hasMore = page.hasNext;
+    _nextPage = page.number + 1;
+    return page.content;
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore) return;
+    setState(() => _loadingMore = true);
+    try {
+      final current = await _future;
+      final page = await ApiClient.instance.getPage<Listing>(
+        '/api/listings/mine',
+        query: {'page': _nextPage, 'size': 20},
+        decodeItem: (item) => Listing.fromJson(item as Map<String, dynamic>),
+      );
+      if (!mounted) return;
+      setState(() {
+        _hasMore = page.hasNext;
+        _nextPage = page.number + 1;
+        _future = Future.value([...current, ...page.content]);
+      });
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(localizedApiErrorWithReference(error))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
+    }
   }
 
   Future<void> _refresh() async {
@@ -40,7 +78,9 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
       await _refresh();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(localizedApiErrorWithReference(e))),
+        );
       }
     }
   }
@@ -48,7 +88,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('My Listings')),
+      appBar: AppBar(title: const Text('إعلاناتي')),
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: FutureBuilder<List<Listing>>(
@@ -61,7 +101,19 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
               return ListView(
                 children: [
                   const SizedBox(height: 80),
-                  Center(child: Text('${snapshot.error}')),
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        [
+                          localizedApiError(snapshot.error!),
+                          if (apiErrorReference(snapshot.error!) != null)
+                            apiErrorReference(snapshot.error!)!,
+                        ].join('\n'),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
                 ],
               );
             }
@@ -70,34 +122,53 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
               return ListView(
                 children: const [
                   SizedBox(height: 80),
-                  Center(child: Text("You haven't posted any listings yet.")),
+                  Center(child: Text('لم تنشر أي إعلانات بعد')),
                 ],
               );
             }
             return ListView.separated(
               padding: const EdgeInsets.all(16),
-              itemCount: listings.length,
+              itemCount: listings.length + (_hasMore ? 1 : 0),
               separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (context, index) => _MyListingCard(
-                listing: listings[index],
-                onEdit: () async {
-                  final changed = await Navigator.of(context).push<bool>(
-                    MaterialPageRoute(
-                      builder: (_) => AddEditListingScreen(listingId: listings[index].id),
-                    ),
+              itemBuilder: (context, index) {
+                if (index == listings.length) {
+                  return OutlinedButton.icon(
+                    onPressed: _loadingMore ? null : _loadMore,
+                    icon: _loadingMore
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.expand_more_rounded),
+                    label: const Text('عرض المزيد'),
                   );
-                  if (changed == true) _refresh();
-                },
-                onMarkSold: () => _act(
-                  () => ApiClient.instance.post('/api/listings/${listings[index].id}/mark-sold'),
-                ),
-                onBoost: () => _act(
-                  () => ApiClient.instance.post('/api/listings/${listings[index].id}/boost'),
-                ),
-                onDelete: () => _act(
-                  () => ApiClient.instance.delete('/api/listings/${listings[index].id}'),
-                ),
-              ),
+                }
+                return _MyListingCard(
+                  listing: listings[index],
+                  onEdit: () async {
+                    final changed = await Navigator.of(context).push<bool>(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            AddEditListingScreen(listingId: listings[index].id),
+                      ),
+                    );
+                    if (changed == true) _refresh();
+                  },
+                  onMarkSold: () => _act(
+                    () => ApiClient.instance
+                        .post('/api/listings/${listings[index].id}/mark-sold'),
+                  ),
+                  onBoost: () => _act(
+                    () => ApiClient.instance
+                        .post('/api/listings/${listings[index].id}/boost'),
+                  ),
+                  onDelete: () => _act(
+                    () => ApiClient.instance
+                        .delete('/api/listings/${listings[index].id}'),
+                  ),
+                );
+              },
             );
           },
         ),
@@ -127,7 +198,8 @@ class _MyListingCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => ListingDetailScreen(listingId: listing.id)),
+          MaterialPageRoute(
+              builder: (_) => ListingDetailScreen(listingId: listing.id)),
         ),
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -142,14 +214,14 @@ class _MyListingCard extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
-                  if (listing.boosted) const Icon(Icons.bolt, color: Colors.amber, size: 20),
+                  if (listing.boosted) const PremiumFeaturedBadge(),
                 ],
               ),
               const SizedBox(height: 4),
-              Text('\$${listing.priceUsd} · ${listing.city}'),
+              Text('\$${listing.priceUsd} • ${listing.city}'),
               const SizedBox(height: 8),
               Chip(
-                label: Text(listing.status),
+                label: Text(listingStatusLabel(listing.status)),
                 visualDensity: VisualDensity.compact,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
@@ -158,14 +230,24 @@ class _MyListingCard extends StatelessWidget {
                 spacing: 8,
                 children: [
                   if (listing.status == 'ACTIVE') ...[
-                    OutlinedButton(onPressed: onEdit, child: const Text('Edit')),
-                    OutlinedButton(onPressed: onMarkSold, child: const Text('Mark sold')),
-                    OutlinedButton(onPressed: listing.boosted ? null : onBoost, child: const Text('Boost')),
+                    OutlinedButton(
+                      onPressed: onEdit,
+                      child: const Text('تعديل'),
+                    ),
+                    OutlinedButton(
+                      onPressed: onMarkSold,
+                      child: const Text('تحديد كمباع'),
+                    ),
+                    OutlinedButton(
+                      onPressed: listing.boosted ? null : onBoost,
+                      child: const Text('ترويج'),
+                    ),
                   ],
                   OutlinedButton(
                     onPressed: () => _confirmDelete(context),
-                    style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
-                    child: const Text('Delete'),
+                    style: OutlinedButton.styleFrom(
+                        foregroundColor: Theme.of(context).colorScheme.error),
+                    child: const Text('حذف'),
                   ),
                 ],
               ),
@@ -180,16 +262,21 @@ class _MyListingCard extends StatelessWidget {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete listing?'),
-        content: Text('This will permanently delete ${listing.year} ${listing.make} ${listing.model}.'),
+        title: const Text('حذف الإعلان؟'),
+        content: Text(
+          'سيتم حذف إعلان ${listing.year} ${listing.make} ${listing.model} نهائياً.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('إلغاء'),
+          ),
           TextButton(
             onPressed: () {
               Navigator.pop(dialogContext);
               onDelete();
             },
-            child: const Text('Delete'),
+            child: const Text('حذف'),
           ),
         ],
       ),

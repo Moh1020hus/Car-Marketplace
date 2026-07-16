@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
+import '../../l10n/api_error_messages.dart';
 
 class ChatMessage {
   final int id;
@@ -22,7 +23,8 @@ class ConversationScreen extends StatefulWidget {
   final int conversationId;
   final String title;
 
-  const ConversationScreen({super.key, required this.conversationId, required this.title});
+  const ConversationScreen(
+      {super.key, required this.conversationId, required this.title});
 
   @override
   State<ConversationScreen> createState() => _ConversationScreenState();
@@ -32,6 +34,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
   final _messageController = TextEditingController();
   late Future<List<ChatMessage>> _future;
   bool _sending = false;
+  bool _hasMore = false;
+  bool _loadingMore = false;
+  int _nextPage = 0;
 
   @override
   void initState() {
@@ -46,9 +51,42 @@ class _ConversationScreenState extends State<ConversationScreen> {
   }
 
   Future<List<ChatMessage>> _load() async {
-    final body = await ApiClient.instance.get('/api/conversations/${widget.conversationId}/messages');
-    final content = (body as Map<String, dynamic>)['content'] as List<dynamic>;
-    return content.map((item) => ChatMessage.fromJson(item as Map<String, dynamic>)).toList();
+    final page = await ApiClient.instance.getPage<ChatMessage>(
+      '/api/conversations/${widget.conversationId}/messages',
+      query: {'page': 0, 'size': 50},
+      decodeItem: (item) => ChatMessage.fromJson(item as Map<String, dynamic>),
+    );
+    _hasMore = page.hasNext;
+    _nextPage = page.number + 1;
+    return page.content;
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore) return;
+    setState(() => _loadingMore = true);
+    try {
+      final current = await _future;
+      final page = await ApiClient.instance.getPage<ChatMessage>(
+        '/api/conversations/${widget.conversationId}/messages',
+        query: {'page': _nextPage, 'size': 50},
+        decodeItem: (item) =>
+            ChatMessage.fromJson(item as Map<String, dynamic>),
+      );
+      if (!mounted) return;
+      setState(() {
+        _hasMore = page.hasNext;
+        _nextPage = page.number + 1;
+        _future = Future.value([...current, ...page.content]);
+      });
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(localizedApiErrorWithReference(error))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
+    }
   }
 
   Future<void> _send() async {
@@ -66,7 +104,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
       });
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(localizedApiErrorWithReference(e))),
+        );
       }
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -86,31 +126,86 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
                 }
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            [
+                              localizedApiError(snapshot.error!),
+                              if (apiErrorReference(snapshot.error!) != null)
+                                apiErrorReference(snapshot.error!)!,
+                            ].join('\n'),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          FilledButton.icon(
+                            onPressed: () => setState(() {
+                              _future = _load();
+                            }),
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: const Text('إعادة المحاولة'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
                 final messages = snapshot.data ?? [];
                 if (messages.isEmpty) {
-                  return const Center(child: Text('Say hello!'));
+                  return const Center(child: Text('ابدأ المحادثة!'));
                 }
                 return ListView.builder(
                   padding: const EdgeInsets.all(12),
-                  itemCount: messages.length,
+                  itemCount: messages.length + (_hasMore ? 1 : 0),
                   itemBuilder: (context, index) {
+                    if (index == messages.length) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Center(
+                          child: OutlinedButton.icon(
+                            onPressed: _loadingMore ? null : _loadMore,
+                            icon: _loadingMore
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.expand_more_rounded),
+                            label: const Text('عرض رسائل أحدث'),
+                          ),
+                        ),
+                      );
+                    }
                     final m = messages[index];
                     return Align(
-                      alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
+                      alignment:
+                          m.mine ? Alignment.centerRight : Alignment.centerLeft,
                       child: Container(
                         margin: const EdgeInsets.symmetric(vertical: 4),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        constraints: BoxConstraints(
+                            maxWidth: MediaQuery.of(context).size.width * 0.75),
                         decoration: BoxDecoration(
                           color: m.mine
                               ? Theme.of(context).colorScheme.primary
-                              : Theme.of(context).colorScheme.surfaceContainerHighest,
+                              : Theme.of(context)
+                                  .colorScheme
+                                  .surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: Text(
                           m.body,
                           style: TextStyle(
-                            color: m.mine ? Theme.of(context).colorScheme.onPrimary : null,
+                            color: m.mine
+                                ? Theme.of(context).colorScheme.onPrimary
+                                : null,
                           ),
                         ),
                       ),
@@ -128,7 +223,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
                   Expanded(
                     child: TextField(
                       controller: _messageController,
-                      decoration: const InputDecoration(hintText: 'Type a message...'),
+                      decoration:
+                          const InputDecoration(hintText: 'اكتب رسالة...'),
                       onSubmitted: (_) => _send(),
                     ),
                   ),

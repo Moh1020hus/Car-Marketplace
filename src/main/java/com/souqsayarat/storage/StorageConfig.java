@@ -25,6 +25,12 @@ public class StorageConfig {
 
     private static final Logger log = LoggerFactory.getLogger(StorageConfig.class);
 
+    /**
+     * Creates a path-style S3 client for the configured S3-compatible endpoint and credentials.
+     *
+     * @param properties storage endpoint, region, and credentials
+     * @return configured synchronous S3 client
+     */
     @Bean
     S3Client s3Client(StorageProperties properties) {
         return S3Client.builder()
@@ -36,6 +42,13 @@ public class StorageConfig {
                 .build();
     }
 
+    /**
+     * Creates a startup runner that optionally creates the image bucket and public-read policy.
+     *
+     * @param s3Client configured S3 client
+     * @param properties bucket bootstrap settings
+     * @return runner executed after application startup
+     */
     @Bean
     ApplicationRunner ensureBucketExists(S3Client s3Client, StorageProperties properties) {
         return (ApplicationArguments args) -> {
@@ -67,6 +80,12 @@ public class StorageConfig {
         };
     }
 
+    /**
+     * Builds the S3 bucket policy allowing anonymous reads of image objects.
+     *
+     * @param bucket bucket name inserted into the resource ARN
+     * @return JSON bucket policy
+     */
     private static String publicReadPolicy(String bucket) {
         return """
                 {

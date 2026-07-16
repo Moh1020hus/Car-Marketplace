@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../api/api_client.dart';
+import '../widgets/liquid_glass.dart';
 import 'account/account_tab.dart';
 import 'home/home_tab.dart';
 import 'saved/saved_tab.dart';
@@ -7,7 +11,14 @@ import 'search/search_screen.dart';
 import 'sell/sell_tab.dart';
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({
+    super.key,
+    required this.themeMode,
+    required this.onToggleTheme,
+  });
+
+  final ThemeMode themeMode;
+  final VoidCallback onToggleTheme;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -15,30 +26,118 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+  int _authRevision = 0;
+  int _homeRevision = 0;
+  int _savedRevision = 0;
+  late final StreamSubscription<bool> _authStateSubscription;
 
-  static const _tabs = [
-    HomeTab(),
-    SearchScreen(),
-    SellTab(),
-    SavedTab(),
-    AccountTab(),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _authStateSubscription = ApiClient.instance.authStateChanges.listen((_) {
+      if (mounted) {
+        setState(() => _authRevision++);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _authStateSubscription.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(index: _index, children: _tabs),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.search), selectedIcon: Icon(Icons.search), label: 'Search'),
-          NavigationDestination(icon: Icon(Icons.add_circle_outline), selectedIcon: Icon(Icons.add_circle), label: 'Sell'),
-          NavigationDestination(
-              icon: Icon(Icons.favorite_border), selectedIcon: Icon(Icons.favorite), label: 'Saved'),
-          NavigationDestination(
-              icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Account'),
+    final tabs = [
+      HomeTab(
+        key: ValueKey('home-$_authRevision-$_homeRevision'),
+        onOpenSearch: () => setState(() => _index = 1),
+        isDark: widget.themeMode == ThemeMode.dark,
+        onToggleTheme: widget.onToggleTheme,
+      ),
+      SearchScreen(key: ValueKey('search-$_authRevision')),
+      SellTab(key: ValueKey('sell-$_authRevision')),
+      SavedTab(key: ValueKey('saved-$_authRevision-$_savedRevision')),
+      AccountTab(key: ValueKey('account-$_authRevision')),
+    ];
+
+    return LiquidBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        extendBody: true,
+        body: IndexedStack(index: _index, children: tabs),
+        bottomNavigationBar: LiquidGlass(
+          padding: EdgeInsets.zero,
+          borderRadius: BorderRadius.zero,
+          blur: 22,
+          opacity: 0.90,
+          child: SafeArea(
+            top: false,
+            child: NavigationBar(
+              selectedIndex: _index,
+              onDestinationSelected: (i) {
+                setState(() {
+                  if (i == 0 && _index != 0) _homeRevision++;
+                  if (i == 3 && _index != 3) _savedRevision++;
+                  _index = i;
+                });
+              },
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.home_rounded),
+                  selectedIcon: _SelectedNavigationIcon(Icons.home_rounded),
+                  label: 'الرئيسية',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.search_rounded),
+                  selectedIcon: _SelectedNavigationIcon(Icons.search_rounded),
+                  label: 'البحث',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.add_circle_rounded),
+                  selectedIcon:
+                      _SelectedNavigationIcon(Icons.add_circle_rounded),
+                  label: 'بيع',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.favorite_rounded),
+                  selectedIcon: _SelectedNavigationIcon(Icons.favorite_rounded),
+                  label: 'المفضلة',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.person_rounded),
+                  selectedIcon: _SelectedNavigationIcon(Icons.person_rounded),
+                  label: 'الحساب',
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SelectedNavigationIcon extends StatelessWidget {
+  final IconData icon;
+
+  const _SelectedNavigationIcon(this.icon);
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 29,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 23),
+          const SizedBox(height: 4),
+          Container(
+            width: 14,
+            height: 1,
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
         ],
       ),
     );
