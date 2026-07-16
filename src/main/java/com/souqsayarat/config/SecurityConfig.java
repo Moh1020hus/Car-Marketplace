@@ -2,6 +2,7 @@ package com.souqsayarat.config;
 
 import com.souqsayarat.auth.infrastructure.security.JwtAuthenticationFilter;
 import com.souqsayarat.auth.infrastructure.security.JwtService;
+import com.souqsayarat.dealer.DealerRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,18 +28,20 @@ public class SecurityConfig {
      *
      * @param http Spring Security HTTP builder
      * @param jwtService JWT validation adapter
+     * @param dealerRepository repository used to enforce current bans and roles
      * @param corsConfigurationSource configured CORS rules
      * @return built security filter chain
      * @throws Exception when Spring Security cannot construct the chain
      */
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http, JwtService jwtService,
+    SecurityFilterChain filterChain(HttpSecurity http, JwtService jwtService, DealerRepository dealerRepository,
                                     CorsConfigurationSource corsConfigurationSource) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/listings/mine", "/api/listings/recommended").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/dealers/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/listings/**", "/api/dealers/**").permitAll()
@@ -52,7 +55,8 @@ public class SecurityConfig {
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-                .addFilterBefore(new JwtAuthenticationFilter(jwtService), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new JwtAuthenticationFilter(jwtService, dealerRepository),
+                        UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 

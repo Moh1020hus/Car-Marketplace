@@ -71,6 +71,16 @@ Migration `V9__production_hardening.sql` adds:
 
 Image uploads also register compensating deletion so object storage does not retain a new object when its metadata transaction rolls back.
 
+## Administrator bootstrap and moderation
+
+Register and verify the administrator account first, set `ADMIN_BOOTSTRAP_EMAIL` to
+its email, and restart the app. The startup promotion is idempotent. Sign in again
+after promotion because tokens issued with the previous dealer role are rejected.
+
+Administrator endpoints can remove listings and ban or unban dealers. A ban revokes
+all refresh tokens and is enforced against already-issued access tokens on their next
+request. See [moderation.md](moderation.md) for the endpoint and operating guide.
+
 ## Remaining production roadmap
 
-The next product milestone still requires provider and policy decisions: a production SMTP/SMS provider for verification and password reset, payment/subscription webhooks, moderation, push notifications, and shared distributed rate limiting. Refresh-token rotation with reuse detection is in place; access tokens default to 15 minutes.
+The next product milestones still require provider and policy decisions: a production SMS provider for phone verification, payment/subscription webhooks, push notifications, and shared distributed rate limiting. Refresh-token rotation with reuse detection is in place; access tokens default to 15 minutes.

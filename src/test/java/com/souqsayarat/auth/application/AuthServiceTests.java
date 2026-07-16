@@ -12,6 +12,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -128,6 +129,42 @@ class AuthServiceTests {
                 });
         verify(loginAttemptService).recordFailure("missing@example.com");
         verifyNoInteractions(passwordHasher, refreshTokenService);
+    }
+
+    /**
+     * Verifies a banned local account cannot create a new session even with the right password.
+     */
+    @Test
+    void rejectsBannedLocalDealerWithUniformCredentialError() {
+        Dealer dealer = dealer("hash");
+        dealer.setBannedAt(Instant.parse("2026-07-16T10:00:00Z"));
+        when(loginAttemptService.isAllowed("dealer@example.com")).thenReturn(true);
+        when(dealerRepository.findByEmailIgnoreCase("dealer@example.com")).thenReturn(Optional.of(dealer));
+        when(passwordHasher.matches("password", "hash")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.login("dealer@example.com", "password"))
+                .isInstanceOfSatisfying(ApplicationException.class, exception -> {
+                    assertThat(exception.type()).isEqualTo(ErrorType.UNAUTHORIZED);
+                    assertThat(exception.getMessage()).isEqualTo("Invalid credentials");
+                });
+        verifyNoInteractions(refreshTokenService);
+    }
+
+    /**
+     * Verifies a banned Google account cannot create a new session.
+     */
+    @Test
+    void rejectsBannedGoogleDealerWithUniformCredentialError() {
+        Dealer dealer = dealer(null);
+        dealer.setBannedAt(Instant.parse("2026-07-16T10:00:00Z"));
+        when(googleAuthService.authenticate("google-token")).thenReturn(dealer);
+
+        assertThatThrownBy(() -> service.authenticateWithGoogle("google-token"))
+                .isInstanceOfSatisfying(ApplicationException.class, exception -> {
+                    assertThat(exception.type()).isEqualTo(ErrorType.UNAUTHORIZED);
+                    assertThat(exception.getMessage()).isEqualTo("Invalid credentials");
+                });
+        verifyNoInteractions(refreshTokenService);
     }
 
     /**

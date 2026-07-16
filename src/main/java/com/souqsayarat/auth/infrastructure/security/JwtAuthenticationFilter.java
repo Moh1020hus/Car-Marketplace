@@ -1,6 +1,9 @@
 package com.souqsayarat.auth.infrastructure.security;
 
+import com.souqsayarat.auth.infrastructure.security.JwtService.JwtIdentity;
 import com.souqsayarat.auth.security.DealerPrincipal;
+import com.souqsayarat.dealer.Dealer;
+import com.souqsayarat.dealer.DealerRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -19,14 +22,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtService jwtService;
+    private final DealerRepository dealerRepository;
 
     /**
-     * Creates the request filter with the JWT parser used for bearer authentication.
+     * Creates the request filter with JWT parsing and current account-state dependencies.
      *
      * @param jwtService JWT adapter used to validate tokens
+     * @param dealerRepository repository used to reject banned or role-changed accounts
      */
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(JwtService jwtService, DealerRepository dealerRepository) {
         this.jwtService = jwtService;
+        this.dealerRepository = dealerRepository;
     }
 
     /**
@@ -45,12 +51,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         if (header != null && header.startsWith(BEARER_PREFIX)) {
             String token = header.substring(BEARER_PREFIX.length());
-            Optional<Long> dealerId = jwtService.parseDealerId(token);
+            Optional<JwtIdentity> identity = jwtService.parseIdentity(token);
 
-            if (dealerId.isPresent() && SecurityContextHolder.getContext().getAuthentication() == null) {
-                var authentication = new UsernamePasswordAuthenticationToken(
-                        new DealerPrincipal(dealerId.get()), null, List.of(new SimpleGrantedAuthority("ROLE_DEALER")));
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+            if (identity.isPresent() && SecurityContextHolder.getContext().getAuthentication() == null) {
+                JwtIdentity tokenIdentity = identity.get();
+                Dealer dealer = dealerRepository.findById(tokenIdentity.dealerId())
+                        .filter(current -> current.getBannedAt() == null)
+                        .filter(current -> current.getRole() == tokenIdentity.role())
+                        .orElse(null);
+                if (dealer != null) {
+                    var authentication = new UsernamePasswordAuthenticationToken(
+                            new DealerPrincipal(dealer.getId(), dealer.getRole()), null,
+                            List.of(new SimpleGrantedAuthority("ROLE_" + dealer.getRole().name())));
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                }
             }
         }
 

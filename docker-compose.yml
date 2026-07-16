@@ -43,6 +43,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:-change-me-to-a-random-32-byte-minimum-secret-before-deploying}
       # Google Sign-In Web client ID (blank = /api/auth/google returns 503 until set).
       GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      # Existing registered account to promote idempotently to ADMIN on startup.
+      ADMIN_BOOTSTRAP_EMAIL: ${ADMIN_BOOTSTRAP_EMAIL:-}
       # Verification-code delivery: 'log' prints codes to the app log (dev only).
       NOTIFICATION_CHANNEL: ${NOTIFICATION_CHANNEL:-log}
       NOTIFICATION_FROM: ${NOTIFICATION_FROM:-}

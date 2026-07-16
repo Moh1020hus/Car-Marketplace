@@ -56,6 +56,7 @@ public class AuthService {
             loginAttemptService.recordFailure(email);
             throw invalidCredentials();
         }
+        requireActiveAccount(dealer);
         if (!dealer.isEmailVerified()) {
             throw new ApplicationException(ErrorType.EMAIL_NOT_VERIFIED, "Email verification required");
         }
@@ -73,6 +74,7 @@ public class AuthService {
      */
     public AuthenticatedDealer authenticateWithGoogle(String idToken) {
         Dealer dealer = googleAuthService.authenticate(idToken);
+        requireActiveAccount(dealer);
         return new AuthenticatedDealer(dealer, refreshTokenService.issue(dealer));
     }
 
@@ -85,6 +87,17 @@ public class AuthService {
      */
     public Dealer linkGoogle(Long dealerId, String idToken) {
         return googleAuthService.link(dealerId, idToken);
+    }
+
+    /**
+     * Rejects suspended accounts without exposing their moderation state to login callers.
+     *
+     * @param dealer authenticated credential owner
+     */
+    private void requireActiveAccount(Dealer dealer) {
+        if (dealer.getBannedAt() != null) {
+            throw invalidCredentials();
+        }
     }
 
     /**

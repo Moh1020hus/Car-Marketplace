@@ -1,6 +1,7 @@
 package com.souqsayarat.auth.infrastructure.security;
 
 import com.souqsayarat.auth.application.port.TokenIssuer;
+import com.souqsayarat.dealer.DealerRole;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -36,18 +37,20 @@ public class JwtService implements TokenIssuer {
     }
 
     /**
-     * Creates a signed JWT containing the dealer identifier and email.
+     * Creates a signed JWT containing the dealer identifier, email, and authorization role.
      *
      * @param dealerId dealer identifier used as the token subject
      * @param email dealer email stored as a claim
+     * @param role dealer authorization role
      * @return compact signed JWT
      */
     @Override
-    public String generateToken(Long dealerId, String email) {
+    public String generateToken(Long dealerId, String email, DealerRole role) {
         Instant now = Instant.now();
         return Jwts.builder()
                 .subject(dealerId.toString())
                 .claim("email", email)
+                .claim("role", role.name())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(expirationMinutes, ChronoUnit.MINUTES)))
                 .signWith(key)
@@ -55,21 +58,38 @@ public class JwtService implements TokenIssuer {
     }
 
     /**
-     * Validates a JWT and extracts its dealer subject without propagating malformed-token errors.
+     * Validates a JWT and extracts its dealer subject and role without propagating token errors.
+     *
+     * <p>Tokens issued before the role claim was introduced remain least-privileged dealers
+     * during the short access-token rollout window.</p>
      *
      * @param token compact JWT received from a client
-     * @return dealer identifier when validation succeeds, otherwise an empty optional
+     * @return dealer identity when validation succeeds, otherwise an empty optional
      */
-    public Optional<Long> parseDealerId(String token) {
+    public Optional<JwtIdentity> parseIdentity(String token) {
         try {
             Claims claims = Jwts.parser()
                     .verifyWith(key)
                     .build()
                     .parseSignedClaims(token)
                     .getPayload();
-            return Optional.of(Long.valueOf(claims.getSubject()));
+            String roleClaim = claims.get("role", String.class);
+            DealerRole role = roleClaim == null
+                    ? DealerRole.DEALER
+                    : DealerRole.valueOf(roleClaim);
+            return Optional.of(new JwtIdentity(Long.valueOf(claims.getSubject()), role));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }
+    }
+
+    /**
+     * Validated identity carried by an access token.
+     *
+     * @param dealerId dealer identifier stored as the token subject
+     * @param role authorization role stored in the token
+     */
+
+    public record JwtIdentity(Long dealerId, DealerRole role) {
     }
 }

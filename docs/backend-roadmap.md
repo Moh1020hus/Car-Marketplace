@@ -161,9 +161,9 @@ account-keyed brake alongside it.
 
 ## Phase 2 — Trust and moderation
 
-### 8. Roles and admin moderation
+### 8. Roles and admin moderation (shipped 2026-07-16)
 
-- **Migration** `V14__dealer_roles.sql`: `role VARCHAR(20) NOT NULL DEFAULT 'DEALER'`,
+- **Migration** `V14__dealer_roles_and_moderation.sql`: `role VARCHAR(20) NOT NULL DEFAULT 'DEALER'`,
   plus `banned_at TIMESTAMPTZ NULL` on dealers. New `ListingStatus.REMOVED` value.
 - **Token/identity**: `TokenIssuer.generateToken` gains a role claim; `JwtService` +
   `JwtAuthenticationFilter` map it to `ROLE_DEALER` / `ROLE_ADMIN`. `DealerPrincipal` carries

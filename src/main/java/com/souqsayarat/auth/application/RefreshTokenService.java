@@ -53,7 +53,8 @@ public class RefreshTokenService {
      */
     @Transactional
     public IssuedTokens issue(Dealer dealer) {
-        String accessToken = tokenIssuer.generateToken(dealer.getId(), dealer.getEmail());
+        String accessToken = tokenIssuer.generateToken(
+                dealer.getId(), dealer.getEmail(), dealer.getRole());
         String rawRefreshToken = persistNewToken(dealer, UUID.randomUUID().toString());
         return new IssuedTokens(accessToken, rawRefreshToken);
     }
@@ -85,7 +86,8 @@ public class RefreshTokenService {
         }
 
         Dealer dealer = current.getDealer();
-        String accessToken = tokenIssuer.generateToken(dealer.getId(), dealer.getEmail());
+        String accessToken = tokenIssuer.generateToken(
+                dealer.getId(), dealer.getEmail(), dealer.getRole());
         String rawSuccessor = persistNewToken(dealer, current.getFamilyId());
         current.setRevokedAt(now);
         current.setReplacedBy(latestTokenId(current.getFamilyId()));

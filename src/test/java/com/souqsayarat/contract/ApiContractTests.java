@@ -45,6 +45,7 @@ class ApiContractTests extends MvcIntegrationTestSupport {
                 .andExpect(jsonPath("$.dealer.phone").isString())
                 .andExpect(jsonPath("$.dealer.city").isString())
                 .andExpect(jsonPath("$.dealer.subscriptionTier").isString())
+                .andExpect(jsonPath("$.dealer.role").value("DEALER"))
                 .andExpect(jsonPath("$.dealer.emailVerified").value(false))
                 .andExpect(jsonPath("$.dealer.createdAt").isString())
                 .andExpect(jsonPath("$.dealer.passwordHash").doesNotExist())

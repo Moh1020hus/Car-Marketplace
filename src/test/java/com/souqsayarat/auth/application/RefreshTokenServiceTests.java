@@ -5,6 +5,7 @@ import com.souqsayarat.auth.RefreshTokenRepository;
 import com.souqsayarat.auth.application.RefreshTokenService.IssuedTokens;
 import com.souqsayarat.auth.application.port.TokenIssuer;
 import com.souqsayarat.dealer.Dealer;
+import com.souqsayarat.dealer.DealerRole;
 import com.souqsayarat.shared.error.ApplicationException;
 import com.souqsayarat.shared.error.ErrorType;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,7 +51,7 @@ class RefreshTokenServiceTests {
     @Test
     void issueStoresHashedTokenAndReturnsRawPair() {
         Dealer dealer = dealer();
-        when(tokenIssuer.generateToken(7L, "dealer@example.com")).thenReturn("jwt");
+        when(tokenIssuer.generateToken(7L, "dealer@example.com", DealerRole.DEALER)).thenReturn("jwt");
 
         IssuedTokens tokens = service.issue(dealer);
 
@@ -69,7 +70,7 @@ class RefreshTokenServiceTests {
     @Test
     void rotateRevokesCurrentTokenAndIssuesSuccessor() {
         Dealer dealer = dealer();
-        when(tokenIssuer.generateToken(7L, "dealer@example.com")).thenReturn("jwt", "jwt-2");
+        when(tokenIssuer.generateToken(7L, "dealer@example.com", DealerRole.DEALER)).thenReturn("jwt", "jwt-2");
         IssuedTokens first = service.issue(dealer);
         RefreshToken stored = capturedSave();
         when(refreshTokenRepository.findByTokenHash(stored.getTokenHash()))
@@ -104,7 +105,7 @@ class RefreshTokenServiceTests {
                         exception -> assertThat(exception.type()).isEqualTo(ErrorType.UNAUTHORIZED));
 
         assertThat(activeSuccessor.getRevokedAt()).isEqualTo(NOW);
-        verify(tokenIssuer, never()).generateToken(7L, "dealer@example.com");
+        verify(tokenIssuer, never()).generateToken(7L, "dealer@example.com", DealerRole.DEALER);
     }
 
     /**
@@ -121,7 +122,7 @@ class RefreshTokenServiceTests {
         assertThatThrownBy(() -> service.rotate("raw-value-of-expired"))
                 .isInstanceOf(ApplicationException.class)
                 .hasMessage("Invalid refresh token");
-        verify(tokenIssuer, never()).generateToken(7L, "dealer@example.com");
+        verify(tokenIssuer, never()).generateToken(7L, "dealer@example.com", DealerRole.DEALER);
     }
 
     /**
@@ -143,7 +144,7 @@ class RefreshTokenServiceTests {
     @Test
     void revokeOnlyActsOnTokensOwnedByCaller() {
         Dealer dealer = dealer();
-        when(tokenIssuer.generateToken(7L, "dealer@example.com")).thenReturn("jwt");
+        when(tokenIssuer.generateToken(7L, "dealer@example.com", DealerRole.DEALER)).thenReturn("jwt");
         IssuedTokens tokens = service.issue(dealer);
         RefreshToken stored = capturedSave();
         when(refreshTokenRepository.findByTokenHash(stored.getTokenHash()))

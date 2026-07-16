@@ -52,6 +52,13 @@ public class Dealer {
     private boolean emailVerified;
 
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private DealerRole role = DealerRole.DEALER;
+
+    @Column(name = "banned_at")
+    private Instant bannedAt;
+
+    @Enumerated(EnumType.STRING)
     @Column(name = "subscription_tier", nullable = false, length = 20)
     private SubscriptionTier subscriptionTier = SubscriptionTier.FREE;
 

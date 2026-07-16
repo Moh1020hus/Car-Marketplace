@@ -31,6 +31,7 @@ public abstract class MvcIntegrationTestSupport {
      * @return bearer authorization header value
      */
     protected String authorizationFor(Dealer dealer) {
-        return "Bearer " + jwtService.generateToken(dealer.getId(), dealer.getEmail());
+        return "Bearer " + jwtService.generateToken(
+                dealer.getId(), dealer.getEmail(), dealer.getRole());
     }
 }

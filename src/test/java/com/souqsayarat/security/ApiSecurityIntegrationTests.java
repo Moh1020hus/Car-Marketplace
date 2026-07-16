@@ -8,6 +8,8 @@ import com.souqsayarat.support.MvcIntegrationTestSupport;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.time.Instant;
+
 import static com.souqsayarat.support.TestFixtures.dealer;
 import static com.souqsayarat.support.TestFixtures.listing;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -87,5 +89,36 @@ class ApiSecurityIntegrationTests extends MvcIntegrationTestSupport {
                         .header("Authorization", authorizationFor(attacker)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Not your listing"));
+    }
+
+    /**
+     * Verifies an ordinary dealer role cannot invoke administrator endpoints.
+     *
+     * @throws Exception when MockMvc cannot execute the request
+     */
+    @Test
+    void forbidsDealerFromAdminRoutes() throws Exception {
+        Dealer dealer = dealerRepository.saveAndFlush(dealer("not-admin@example.com"));
+
+        mockMvc.perform(post("/api/admin/listings/1/remove")
+                        .header("Authorization", authorizationFor(dealer)))
+                .andExpect(status().isForbidden());
+    }
+
+    /**
+     * Verifies a ban invalidates an already-issued access token immediately.
+     *
+     * @throws Exception when MockMvc cannot execute the request
+     */
+    @Test
+    void rejectsBannedDealerToken() throws Exception {
+        Dealer dealer = dealerRepository.saveAndFlush(dealer("banned-token@example.com"));
+        String authorization = authorizationFor(dealer);
+        dealer.setBannedAt(Instant.now());
+        dealerRepository.saveAndFlush(dealer);
+
+        mockMvc.perform(get("/api/listings/mine")
+                        .header("Authorization", authorization))
+                .andExpect(status().isUnauthorized());
     }
 }

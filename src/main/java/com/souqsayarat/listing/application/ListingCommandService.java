@@ -93,6 +93,7 @@ public class ListingCommandService {
     @Transactional
     public ListingResponse markSold(Long id, Long dealerId) {
         Listing listing = requireOwnedListing(id, dealerId);
+        requireNotRemoved(listing, "mark sold");
         listing.setStatus(ListingStatus.SOLD);
         return ListingResponse.from(listing);
     }
@@ -145,6 +146,20 @@ public class ListingCommandService {
     }
 
     /**
+     * Soft-removes a listing from the marketplace while retaining it for moderation history.
+     *
+     * @param listingId listing to remove
+     */
+    @Transactional
+    public void removeByAdmin(Long listingId) {
+        Listing listing = listingRepository.findById(listingId)
+                .orElseThrow(() -> new ApplicationException(ErrorType.NOT_FOUND, "Listing not found"));
+        listing.setStatus(ListingStatus.REMOVED);
+        listing.setBoosted(false);
+        listing.setBoostedUntil(null);
+    }
+
+    /**
      * Resolves a listing and verifies that it belongs to the authenticated dealer.
      *
      * @param id listing identifier
@@ -170,6 +185,19 @@ public class ListingCommandService {
         if (listing.getStatus() != ListingStatus.ACTIVE) {
             throw new ApplicationException(ErrorType.CONFLICT,
                     "Cannot %s a listing with status %s".formatted(operation, listing.getStatus()));
+        }
+    }
+
+    /**
+     * Prevents an owner from changing a listing after an administrator removes it.
+     *
+     * @param listing moderated listing
+     * @param operation attempted owner operation
+     */
+    private void requireNotRemoved(Listing listing, String operation) {
+        if (listing.getStatus() == ListingStatus.REMOVED) {
+            throw new ApplicationException(ErrorType.CONFLICT,
+                    "Cannot %s a removed listing".formatted(operation));
         }
     }
 

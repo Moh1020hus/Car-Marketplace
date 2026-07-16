@@ -1,6 +1,7 @@
 package com.souqsayarat.dealer.web;
 
 import com.souqsayarat.dealer.Dealer;
+import com.souqsayarat.dealer.DealerRole;
 import com.souqsayarat.dealer.SubscriptionTier;
 
 import java.time.Instant;
@@ -12,6 +13,7 @@ public record DealerResponse(
         String phone,
         String city,
         SubscriptionTier subscriptionTier,
+        DealerRole role,
         boolean emailVerified,
         boolean hasPassword,
         Instant createdAt
@@ -33,6 +35,7 @@ public record DealerResponse(
                 dealer.getPhone(),
                 dealer.getCity(),
                 dealer.getSubscriptionTier(),
+                dealer.getRole(),
                 dealer.isEmailVerified(),
                 dealer.getPasswordHash() != null,
                 dealer.getCreatedAt()

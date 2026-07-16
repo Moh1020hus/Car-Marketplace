@@ -4,6 +4,7 @@ import com.souqsayarat.dealer.Dealer;
 import com.souqsayarat.dealer.DealerRepository;
 import com.souqsayarat.listing.Listing;
 import com.souqsayarat.listing.ListingRepository;
+import com.souqsayarat.listing.ListingStatus;
 import com.souqsayarat.listing.SearchHistory;
 import com.souqsayarat.listing.SearchHistoryRepository;
 import com.souqsayarat.shared.error.ApplicationException;
@@ -176,7 +177,11 @@ public class ListingQueryService {
      * @return persisted listing
      */
     private Listing findListing(Long id) {
-        return listingRepository.findById(id)
+        Listing listing = listingRepository.findById(id)
                 .orElseThrow(() -> new ApplicationException(ErrorType.NOT_FOUND, "Listing not found"));
+        if (listing.getStatus() == ListingStatus.REMOVED) {
+            throw new ApplicationException(ErrorType.NOT_FOUND, "Listing not found");
+        }
+        return listing;
     }
 }

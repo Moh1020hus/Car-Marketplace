@@ -48,6 +48,11 @@ google:
     # endpoint (it returns 503 until configured).
     client-id: ${GOOGLE_OAUTH_CLIENT_ID:}
 
+admin:
+  # Register a normal account first, then set this email once to grant ADMIN.
+  # Promotion is idempotent and runs at application startup.
+  bootstrap-email: ${ADMIN_BOOTSTRAP_EMAIL:}
+
 images:
   optimization:
     enabled: ${IMAGE_OPTIMIZATION_ENABLED:true}
