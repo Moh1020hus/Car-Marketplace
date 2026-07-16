@@ -35,6 +35,8 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             Pattern.compile("/api/listings/\\d+/conversations");
     private static final Pattern REPLY_PATH =
             Pattern.compile("/api/conversations/\\d+/messages");
+    private static final Pattern REPORT_PATH =
+            Pattern.compile("/api/listings/\\d+/reports");
     private static final long CLEANUP_INTERVAL = 1_000;
 
     private final RateLimitProperties properties;
@@ -84,7 +86,8 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Classifies write requests into authentication, upload, messaging, or general mutation budgets.
+     * Classifies write requests into authentication, upload, messaging (including listing
+     * reports), or general mutation budgets.
      *
      * @param request current HTTP request
      * @return matching rate-limit rule, or {@code null} for unmetered requests
@@ -112,7 +115,8 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
         }
         if ("POST".equals(method) && (
                 START_CONVERSATION_PATH.matcher(path).matches()
-                        || REPLY_PATH.matcher(path).matches())) {
+                        || REPLY_PATH.matcher(path).matches()
+                        || REPORT_PATH.matcher(path).matches())) {
             return new RateLimitRule("message", properties.messageRequests());
         }
         return new RateLimitRule("write", properties.writeRequests());

@@ -2602,6 +2602,142 @@
                                                 ],
                                      "url":  "{{baseUrl}}/api/admin/dealers/{{dealerBId}}/unban"
                                  }
+                 },
+                 {
+                     "name":  "86. Report Dealer A Listing as Dealer B (expect 201, status=OPEN)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test('created', () => pm.response.to.have.status(201));",
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.test('report is open', () => pm.expect(body.status).to.eql('OPEN'));",
+                                                                   "pm.collectionVariables.set('reportId', body.id);"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerBToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"reason\": \"SCAM\",\n  \"comment\": \"Suspicious pricing and reused photos\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings/{{boostListingId}}/reports"
+                                 }
+                 },
+                 {
+                     "name":  "87. Report Same Listing Again (expect 409 duplicate)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test('conflict', () => pm.response.to.have.status(409));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerBToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"reason\": \"WRONG_INFO\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings/{{boostListingId}}/reports"
+                                 }
+                 },
+                 {
+                     "name":  "88. Admin Lists Open Reports (expect 200, contains report)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test('ok', () => pm.response.to.have.status(200));",
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.test('queue not empty', () => pm.expect(body.totalElements).to.be.above(0));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{adminToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/admin/reports?status=OPEN"
+                                 }
+                 },
+                 {
+                     "name":  "89. Admin Resolves Report (expect 204, listing taken down)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test('no content', () => pm.response.to.have.status(204));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{adminToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/admin/reports/{{reportId}}/resolve"
+                                 }
+                 },
+                 {
+                     "name":  "90. Resolve Same Report Again (expect 409, already reviewed)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test('conflict', () => pm.response.to.have.status(409));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{adminToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/admin/reports/{{reportId}}/resolve"
+                                 }
                  }
              ]
 }

@@ -2,6 +2,8 @@
 
 Feature 8 adds database-backed roles and moderation controls. Every account starts
 as `DEALER`; only accounts promoted to `ADMIN` can call `/api/admin/**`.
+Feature 9 adds listing reports: dealers flag suspicious listings and administrators
+review the queue.
 
 ## Bootstrap the first administrator
 
@@ -26,9 +28,36 @@ account for ordinary marketplace activity.
 | Remove a listing | `POST /api/admin/listings/{listingId}/remove` | `204 No Content` |
 | Ban a dealer | `POST /api/admin/dealers/{dealerId}/ban` | `204 No Content` |
 | Unban a dealer | `POST /api/admin/dealers/{dealerId}/unban` | `204 No Content` |
+| List reports | `GET /api/admin/reports?status=OPEN&page=0&size=20` | `200` report page |
+| Resolve a report | `POST /api/admin/reports/{reportId}/resolve` | `204 No Content` |
+| Dismiss a report | `POST /api/admin/reports/{reportId}/dismiss` | `204 No Content` |
 
 All endpoints require a current bearer token with `ROLE_ADMIN`. A normal dealer
 receives `403 Forbidden`; missing or invalid authentication receives `401 Unauthorized`.
+
+## Listing reports
+
+Any authenticated dealer can report another dealer's listing:
+
+- `POST /api/listings/{listingId}/reports` with `{"reason": "...", "comment": "..."}`
+  returns `201` and the stored report. `reason` is one of `SCAM`, `WRONG_INFO`,
+  `SOLD_ELSEWHERE`, or `OTHER`; `comment` is optional and capped at 500 characters.
+- Each dealer may report a given listing once (`409 Conflict` on repeats; enforced
+  by a database unique constraint as well as the service check).
+- Reporting your own listing returns `400 Bad Request`.
+- Report submission shares the messaging rate-limit budget, keeping report spam
+  bounded per account.
+
+Reports open in status `OPEN` and are reviewed by administrators exactly once:
+
+- **Resolve** confirms the report is valid: the report becomes `RESOLVED` and the
+  listing is taken down through the same path as the direct admin removal (status
+  `REMOVED`, boost cleared, public detail `404`).
+- **Dismiss** closes the report as invalid (`DISMISSED`) without touching the listing.
+- Reviewing an already-reviewed report returns `409 Conflict`.
+
+Reports are deleted with their listing or reporter (`ON DELETE CASCADE`), so account
+deletion and listing deletion leave no orphaned rows.
 
 ## Moderation behavior
 
@@ -45,5 +74,6 @@ receives `403 Forbidden`; missing or invalid authentication receives `401 Unauth
 ## Postman
 
 Set the collection variables `adminEmail` and `adminPassword`, then run requests
-82 through 85. The login request stores `adminToken`; the following requests remove
-`editListingId`, ban Dealer B, and unban Dealer B.
+82 through 90. The login request stores `adminToken`; the following requests remove
+`editListingId`, ban Dealer B, unban Dealer B, file a report as Dealer B (duplicate
+rejected), list the open queue, and resolve the report (second resolve rejected).

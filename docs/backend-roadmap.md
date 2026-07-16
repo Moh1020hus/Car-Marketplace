@@ -183,15 +183,18 @@ account-keyed brake alongside it.
 - **Docs**: new `docs/moderation.md`.
 - **Size**: L.
 
-### 9. Listing reports
+### 9. Listing reports — ✅ shipped 2026-07-16
 
 - **Entity** `listing/ListingReport` + repository: reporter FK, listing FK, reason enum
   (SCAM, WRONG_INFO, SOLD_ELSEWHERE, OTHER), bounded comment `@Size(max = 500)`, status
   (OPEN, RESOLVED, DISMISSED). Migration `V15__listing_reports.sql` with a unique
-  `(reporter, listing)` constraint (one open report per user per listing).
+  `(reporter, listing)` constraint (one report per user per listing) and cascade
+  deletes from both listing and reporter.
 - **Web**: `POST /api/listings/{id}/reports` (authenticated, message rate-limit rule);
   admin: `GET /api/admin/reports?status=OPEN`, `POST /api/admin/reports/{id}/resolve|dismiss`
-  — resolution can invoke feature 8's takedown.
+  — resolve marks the report valid and invokes feature 8's takedown; dismiss closes it
+  without touching the listing. Review flows through `ModerationService` into
+  `listing.application.ListingReportService` (repositories stay slice-private).
 - **Tests**: unit, web integration, duplicate-report conflict test.
 - **Size**: M.
 
