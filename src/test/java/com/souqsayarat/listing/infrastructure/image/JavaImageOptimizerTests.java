@@ -89,13 +89,43 @@ class JavaImageOptimizerTests {
      */
     @Test
     void leavesWebpBytesUnchanged() throws IOException {
-        byte[] webp = new byte[]{82, 73, 70, 70, 1, 2, 3, 4};
+        // Minimal valid WebP container header: "RIFF" + payload size + "WEBP".
+        byte[] webp = new byte[]{'R', 'I', 'F', 'F', 12, 0, 0, 0, 'W', 'E', 'B', 'P', 1, 2, 3, 4};
 
         ImageUpload optimized = optimizer(40_000_000)
                 .optimize(new BytesUpload(webp, "image/webp"));
 
         assertThat(optimized.contentType()).isEqualTo("image/webp");
         assertThat(optimized.openStream().readAllBytes()).containsExactly(webp);
+    }
+
+    /**
+     * Verifies that non-WebP bytes declared as WebP are rejected instead of stored verbatim.
+     */
+    @Test
+    void rejectsBytesWithoutWebpSignature() {
+        assertThatThrownBy(() -> optimizer(40_000_000)
+                .optimize(new BytesUpload("<html>not an image</html>".getBytes(), "image/webp")))
+                .isInstanceOfSatisfying(ApplicationException.class, exception -> {
+                    assertThat(exception.type()).isEqualTo(ErrorType.BAD_REQUEST);
+                    assertThat(exception.getMessage()).isEqualTo("Image content does not match declared type");
+                });
+    }
+
+    /**
+     * Verifies that disabling optimization still blocks bytes whose signature contradicts the declared type.
+     */
+    @Test
+    void verifiesFileSignatureWhenOptimizationDisabled() {
+        JavaImageOptimizer disabled = new JavaImageOptimizer(new ImageOptimizationProperties(
+                false, 800, 600, 0.70f, 40_000_000));
+
+        assertThatThrownBy(() -> disabled.optimize(
+                new BytesUpload("<html>not an image</html>".getBytes(), "image/jpeg")))
+                .isInstanceOfSatisfying(ApplicationException.class, exception -> {
+                    assertThat(exception.type()).isEqualTo(ErrorType.BAD_REQUEST);
+                    assertThat(exception.getMessage()).isEqualTo("Image content does not match declared type");
+                });
     }
 
     /**

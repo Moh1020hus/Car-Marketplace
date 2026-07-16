@@ -57,6 +57,7 @@ public class JavaImageOptimizer implements ImageOptimizer {
         String originalContentType = image.contentType();
 
         if (!properties.enabled() || WEBP.equals(originalContentType)) {
+            verifyMagicBytes(originalBytes, originalContentType);
             return new ByteArrayImageUpload(originalBytes, originalContentType);
         }
 
@@ -141,6 +142,45 @@ public class JavaImageOptimizer implements ImageOptimizer {
         } catch (IOException exception) {
             throw badRequest("Invalid image data");
         }
+    }
+
+    /**
+     * Rejects bytes whose file signature does not match the declared media type on paths
+     * that store the upload without decoding it (WebP passthrough, optimization disabled).
+     *
+     * @param bytes encoded upload bytes
+     * @param declaredContentType client-declared media type
+     */
+    private void verifyMagicBytes(byte[] bytes, String declaredContentType) {
+        boolean matches = switch (declaredContentType) {
+            case JPEG -> startsWith(bytes, 0, 0xFF, 0xD8, 0xFF);
+            case PNG -> startsWith(bytes, 0, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A);
+            case WEBP -> startsWith(bytes, 0, 'R', 'I', 'F', 'F') && startsWith(bytes, 8, 'W', 'E', 'B', 'P');
+            default -> false;
+        };
+        if (!matches) {
+            throw badRequest("Image content does not match declared type");
+        }
+    }
+
+    /**
+     * Compares upload bytes against an expected file signature at a given offset.
+     *
+     * @param bytes upload bytes
+     * @param offset position where the signature must appear
+     * @param signature expected unsigned byte values
+     * @return {@code true} when every signature byte matches
+     */
+    private boolean startsWith(byte[] bytes, int offset, int... signature) {
+        if (bytes.length < offset + signature.length) {
+            return false;
+        }
+        for (int i = 0; i < signature.length; i++) {
+            if ((bytes[offset + i] & 0xFF) != signature[i]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

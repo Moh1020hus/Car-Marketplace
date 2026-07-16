@@ -78,11 +78,22 @@ public class ListingQueryService {
 
         SearchHistory entry = new SearchHistory();
         entry.setDealer(dealerRepository.getReferenceById(dealerId));
-        entry.setCity(criteria.city());
-        entry.setMake(criteria.make());
+        entry.setCity(truncateToColumn(criteria.city()));
+        entry.setMake(truncateToColumn(criteria.make()));
         entry.setMinPrice(criteria.minPrice() == null ? null : BigDecimal.valueOf(criteria.minPrice()));
         entry.setMaxPrice(criteria.maxPrice() == null ? null : BigDecimal.valueOf(criteria.maxPrice()));
         searchHistoryRepository.save(entry);
+    }
+
+    /**
+     * Bounds a recorded search signal to its VARCHAR(100) column so an oversized
+     * filter value cannot fail the surrounding search request.
+     *
+     * @param value optional search signal value
+     * @return value trimmed to the column limit
+     */
+    private String truncateToColumn(String value) {
+        return value != null && value.length() > 100 ? value.substring(0, 100) : value;
     }
 
     /**

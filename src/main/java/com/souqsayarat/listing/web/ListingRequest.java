@@ -10,13 +10,13 @@ import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 
 public record ListingRequest(
-        @NotBlank String make,
-        @NotBlank String model,
-        @NotNull @Min(1950) Integer year,
+        @NotBlank @Size(max = 100) String make,
+        @NotBlank @Size(max = 100) String model,
+        @NotNull @Min(1950) @Max(2100) Integer year,
         @NotNull @Positive BigDecimal priceUsd,
         @NotNull @PositiveOrZero Integer mileageKm,
-        @NotBlank String city,
-        String description,
+        @NotBlank @Size(max = 100) String city,
+        @Size(max = 5000) String description,
         Condition condition,
         FuelType fuelType,
         Transmission transmission,
