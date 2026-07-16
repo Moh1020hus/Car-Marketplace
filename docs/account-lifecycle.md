@@ -131,9 +131,29 @@ choice; the counterpart loses that thread. The private profile response now incl
 `hasPassword` so the client knows which re-authentication to request. The Flutter account tab
 exposes deletion behind a confirmation dialog (Google Play requires an in-app deletion path).
 
+## Password login throttling (roadmap feature 6)
+
+Password login now has two independent defenses:
+
+- The existing anonymous-IP authentication budget limits request volume and returns an
+  explicit `429 RATE_LIMITED`.
+- `LoginAttemptService` tracks consecutive credential failures by lower-cased email, including
+  unknown addresses. The first five attempts are evaluated normally; after the fifth failure,
+  retry delays grow from 30 seconds to 1, 2, 4, and 8 minutes, capped at 15 minutes.
+
+While an account key is delayed, `POST /api/auth/login` returns the exact same
+`401 UNAUTHORIZED` / `"Invalid credentials"` response as a bad email or password. It does not
+return a lockout flag or retry duration, so the brake cannot be used as an account-state oracle.
+A successful password login removes the failure history. Correct credentials for an unverified
+email still return `EMAIL_NOT_VERIFIED` and are not counted as a credential failure.
+
+The counter is dependency-free and process-local. Inactive entries reset after 24 hours and are
+periodically removed; an application restart also clears them. Before running multiple backend
+replicas, move this account-keyed state and the IP limiter to a shared gateway or Redis store.
+
 ### Follow-ups scheduled on the roadmap
 
-- Feature 6 adds per-account login throttling.
+- Feature 7 still has phone verification pending; email verification is already shipped.
 
 ## Change password and first password (roadmap feature 3)
 

@@ -131,7 +131,7 @@ rotating, revocable refresh tokens.
 - **Docs**: `docs/account-lifecycle.md`; note the Play Console data-deletion URL requirement.
 - **Size**: M.
 
-### 6. Per-account login throttling
+### 6. Per-account login throttling ? ? shipped 2026-07-16
 
 IP rate limiting under-protects users behind Syrian carrier NAT (shared IPs). Add an
 account-keyed brake alongside it.

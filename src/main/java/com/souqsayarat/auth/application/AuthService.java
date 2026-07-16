@@ -15,6 +15,7 @@ public class AuthService {
     private final PasswordHasher passwordHasher;
     private final RefreshTokenService refreshTokenService;
     private final GoogleAuthService googleAuthService;
+    private final LoginAttemptService loginAttemptService;
 
     /**
      * Creates the authentication use-case service with persistence and security ports.
@@ -23,13 +24,16 @@ public class AuthService {
      * @param passwordHasher abstraction used to verify local passwords
      * @param refreshTokenService service issuing access and refresh token pairs
      * @param googleAuthService service that applies Google account rules
+     * @param loginAttemptService account-keyed brake for repeated password failures
      */
     public AuthService(DealerRepository dealerRepository, PasswordHasher passwordHasher,
-                       RefreshTokenService refreshTokenService, GoogleAuthService googleAuthService) {
+                       RefreshTokenService refreshTokenService, GoogleAuthService googleAuthService,
+                       LoginAttemptService loginAttemptService) {
         this.dealerRepository = dealerRepository;
         this.passwordHasher = passwordHasher;
         this.refreshTokenService = refreshTokenService;
         this.googleAuthService = googleAuthService;
+        this.loginAttemptService = loginAttemptService;
     }
 
     /**
@@ -42,18 +46,23 @@ public class AuthService {
      *         or the email is not verified yet
      */
     public IssuedTokens login(String email, String password) {
-        Dealer dealer = dealerRepository.findByEmailIgnoreCase(email)
-                .orElseThrow(this::invalidCredentials);
+        if (!loginAttemptService.isAllowed(email)) {
+            throw invalidCredentials();
+        }
 
-        if (dealer.getPasswordHash() == null
+        Dealer dealer = dealerRepository.findByEmailIgnoreCase(email).orElse(null);
+        if (dealer == null || dealer.getPasswordHash() == null
                 || !passwordHasher.matches(password, dealer.getPasswordHash())) {
+            loginAttemptService.recordFailure(email);
             throw invalidCredentials();
         }
         if (!dealer.isEmailVerified()) {
             throw new ApplicationException(ErrorType.EMAIL_NOT_VERIFIED, "Email verification required");
         }
 
-        return refreshTokenService.issue(dealer);
+        IssuedTokens tokens = refreshTokenService.issue(dealer);
+        loginAttemptService.recordSuccess(email);
+        return tokens;
     }
 
     /**

@@ -252,6 +252,7 @@
                  },
                  {
                      "name":  "5. Login Dealer A (wrong password, expect 401)",
+                     "description":  "Feature 6 counts failures by lower-cased email. Five consecutive failures start a 30-second exponential backoff (up to 15 minutes); throttled attempts still return the same 401 Invalid credentials response.",
                      "event":  [
                                    {
                                        "listen":  "test",

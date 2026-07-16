@@ -48,7 +48,15 @@ The backend applies fixed-window budgets per authenticated dealer and per remote
 
 Exhausted budgets return HTTP `429` with `Retry-After`, `X-RateLimit-Limit`, and `X-RateLimit-Remaining`.
 
-The built-in limiter is intentionally dependency-free and process-local. For a deployment with multiple backend replicas, enforce a shared limit at the API gateway or replace the counter store with Redis.
+Password login also applies an account-keyed brake by lower-cased email. After five consecutive
+credential failures it starts a 30-second exponential delay, doubling up to 15 minutes.
+Throttled attempts deliberately return the ordinary `401 Invalid credentials` response rather
+than revealing whether the account exists or is currently delayed. A successful login resets
+the account counter.
+
+Both built-in limiters are intentionally dependency-free and process-local. For a deployment
+with multiple backend replicas, enforce shared limits at the API gateway or replace the counter
+stores with Redis.
 
 ## Data integrity
 

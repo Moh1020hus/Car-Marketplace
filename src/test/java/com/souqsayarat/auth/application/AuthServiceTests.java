@@ -16,6 +16,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -34,6 +35,9 @@ class AuthServiceTests {
     @Mock
     private GoogleAuthService googleAuthService;
 
+    @Mock
+    private LoginAttemptService loginAttemptService;
+
     private AuthService service;
 
     /**
@@ -41,7 +45,8 @@ class AuthServiceTests {
      */
     @BeforeEach
     void setUp() {
-        service = new AuthService(dealerRepository, passwordHasher, refreshTokenService, googleAuthService);
+        service = new AuthService(
+                dealerRepository, passwordHasher, refreshTokenService, googleAuthService, loginAttemptService);
     }
 
     /**
@@ -50,12 +55,14 @@ class AuthServiceTests {
     @Test
     void logsInLocalDealerAndIssuesTokenPair() {
         Dealer dealer = dealer("hash");
+        when(loginAttemptService.isAllowed("dealer@example.com")).thenReturn(true);
         when(dealerRepository.findByEmailIgnoreCase("dealer@example.com")).thenReturn(Optional.of(dealer));
         when(passwordHasher.matches("password", "hash")).thenReturn(true);
         when(refreshTokenService.issue(dealer)).thenReturn(new IssuedTokens("jwt", "refresh"));
 
         assertThat(service.login("dealer@example.com", "password"))
                 .isEqualTo(new IssuedTokens("jwt", "refresh"));
+        verify(loginAttemptService).recordSuccess("dealer@example.com");
     }
 
     /**
@@ -65,6 +72,7 @@ class AuthServiceTests {
     void rejectsUnverifiedLocalDealer() {
         Dealer dealer = dealer("hash");
         dealer.setEmailVerified(false);
+        when(loginAttemptService.isAllowed("dealer@example.com")).thenReturn(true);
         when(dealerRepository.findByEmailIgnoreCase("dealer@example.com")).thenReturn(Optional.of(dealer));
         when(passwordHasher.matches("password", "hash")).thenReturn(true);
 
@@ -79,12 +87,46 @@ class AuthServiceTests {
      */
     @Test
     void rejectsPasswordLoginForGoogleOnlyAccount() {
+        when(loginAttemptService.isAllowed("dealer@example.com")).thenReturn(true);
         when(dealerRepository.findByEmailIgnoreCase("dealer@example.com"))
                 .thenReturn(Optional.of(dealer(null)));
 
         assertThatThrownBy(() -> service.login("dealer@example.com", "password"))
                 .isInstanceOfSatisfying(ApplicationException.class,
                         exception -> assertThat(exception.type()).isEqualTo(ErrorType.UNAUTHORIZED));
+        verify(loginAttemptService).recordFailure("dealer@example.com");
+        verifyNoInteractions(passwordHasher, refreshTokenService);
+    }
+
+    /**
+     * Verifies a throttled account receives the uniform error without a repository lookup.
+     */
+    @Test
+    void rejectsThrottledLoginWithUniformCredentialError() {
+        when(loginAttemptService.isAllowed("dealer@example.com")).thenReturn(false);
+
+        assertThatThrownBy(() -> service.login("dealer@example.com", "correct-password"))
+                .isInstanceOfSatisfying(ApplicationException.class, exception -> {
+                    assertThat(exception.type()).isEqualTo(ErrorType.UNAUTHORIZED);
+                    assertThat(exception.getMessage()).isEqualTo("Invalid credentials");
+                });
+        verifyNoInteractions(dealerRepository, passwordHasher, refreshTokenService);
+    }
+
+    /**
+     * Verifies nonexistent accounts accumulate failures without changing the credential error.
+     */
+    @Test
+    void recordsFailureForUnknownEmail() {
+        when(loginAttemptService.isAllowed("missing@example.com")).thenReturn(true);
+        when(dealerRepository.findByEmailIgnoreCase("missing@example.com")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.login("missing@example.com", "password"))
+                .isInstanceOfSatisfying(ApplicationException.class, exception -> {
+                    assertThat(exception.type()).isEqualTo(ErrorType.UNAUTHORIZED);
+                    assertThat(exception.getMessage()).isEqualTo("Invalid credentials");
+                });
+        verify(loginAttemptService).recordFailure("missing@example.com");
         verifyNoInteractions(passwordHasher, refreshTokenService);
     }
 
