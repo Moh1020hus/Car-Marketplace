@@ -16,9 +16,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class ListingImageService {
@@ -109,6 +113,39 @@ public class ListingImageService {
 
         listingImageRepository.delete(image);
         deleteFromStorageAfterCommit(List.of(image.getStorageKey()));
+    }
+
+    /**
+     * Rewrites the display order of an owned listing's images to the supplied id sequence.
+     *
+     * <p>The id list must contain every image of the listing exactly once; the listing row
+     * is locked so reordering serializes with concurrent uploads and deletions.</p>
+     *
+     * @param listingId listing identifier
+     * @param dealerId authenticated owner identifier
+     * @param orderedImageIds image identifiers in the desired display order
+     * @return image responses in the new order
+     */
+    @Transactional
+    public List<ListingImageResponse> reorder(Long listingId, Long dealerId, List<Long> orderedImageIds) {
+        requireOwnedListingForUpdate(listingId, dealerId);
+
+        Map<Long, ListingImage> imagesById = listingImageRepository
+                .findAllByListingIdOrderBySortOrderAsc(listingId).stream()
+                .collect(Collectors.toMap(ListingImage::getId, Function.identity()));
+        Set<Long> requestedIds = new HashSet<>(orderedImageIds);
+        if (requestedIds.size() != orderedImageIds.size() || !requestedIds.equals(imagesById.keySet())) {
+            throw new ApplicationException(ErrorType.BAD_REQUEST,
+                    "Image ids must contain each image of the listing exactly once");
+        }
+
+        for (int position = 0; position < orderedImageIds.size(); position++) {
+            imagesById.get(orderedImageIds.get(position)).setSortOrder(position);
+        }
+        return orderedImageIds.stream()
+                .map(imagesById::get)
+                .map(this::toResponse)
+                .toList();
     }
 
     /**

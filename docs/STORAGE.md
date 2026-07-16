@@ -17,6 +17,12 @@ Souq Sayarat uses **two storage tiers**, each suited to what it holds:
 4. The key (not the bytes) is saved in Postgres as a `ListingImage` row.
 5. `ImageStorageService.publicUrl(key)` builds the URL clients load directly from object storage or a CDN.
 
+**Display order.** Images list in `sortOrder` (upload order by default; the first image is the
+cover). The owner rewrites the order with `PUT /api/listings/{listingId}/images/order` and a body
+of `{"imageIds": [..]}` containing every image of the listing exactly once, in the desired order —
+anything else (missing, foreign, or duplicate ids) is a `400`. The response returns the images in
+their new order.
+
 JPEG output uses the configured lossy quality. Opaque PNG input can become a smaller JPEG, while PNG input with an alpha channel remains lossless PNG so transparency is preserved. WebP passes through unchanged because it is already compressed and the standard Java runtime does not include a WebP codec.
 
 The S3 client, its endpoint, and credentials live in `StorageConfig` / `StorageProperties`, driven entirely by the `storage.s3.*` properties. Nothing in the storage layer is MinIO-specific except the optional startup bootstrap (below).

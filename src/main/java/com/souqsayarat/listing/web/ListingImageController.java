@@ -3,6 +3,7 @@ package com.souqsayarat.listing.web;
 import com.souqsayarat.auth.security.DealerPrincipal;
 import com.souqsayarat.listing.application.ListingImageResponse;
 import com.souqsayarat.listing.application.ListingImageService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -55,6 +56,23 @@ public class ListingImageController {
         ListingImageResponse response = listingImageService.upload(
                 listingId, principal.dealerId(), new MultipartImageUpload(file));
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    /**
+     * Rewrites the display order of an owned listing's images.
+     *
+     * @param listingId listing identifier
+     * @param request validated image ids in the desired order
+     * @param principal authenticated dealer
+     * @return image responses in the new order
+     */
+    @PutMapping("/order")
+    public List<ListingImageResponse> reorder(
+            @PathVariable Long listingId,
+            @Valid @RequestBody ReorderImagesRequest request,
+            @AuthenticationPrincipal DealerPrincipal principal
+    ) {
+        return listingImageService.reorder(listingId, principal.dealerId(), request.imageIds());
     }
 
     /**

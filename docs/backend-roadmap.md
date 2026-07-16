@@ -245,11 +245,12 @@ first-class and the payment rail pluggable later.
 
 ## Phase 4 — Product polish and operations
 
-### 12. Image reordering
+### 12. Image reordering — ✅ shipped 2026-07-16
 
-- **Web**: `PUT /api/listings/{listingId}/images/order` with `@NotEmpty List<Long>`; service
-  verifies ownership and that the id set matches the listing's images exactly, then rewrites
-  `sortOrder` transactionally. No migration needed.
+- **Web**: `PUT /api/listings/{listingId}/images/order` with `@NotEmpty List<Long>` (capped at
+  the 10-image maximum); service verifies ownership under the listing lock and that the id set
+  matches the listing's images exactly (missing, foreign, and duplicate ids → 400), then rewrites
+  `sortOrder` transactionally and returns the images in their new order. No migration needed.
 - **Size**: S.
 
 ### 13. Message push notifications
