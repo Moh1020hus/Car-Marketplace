@@ -64,9 +64,11 @@ class _LoginScreenState extends State<LoginScreen> {
       final body = await ApiClient.instance.post('/api/auth/login', body: {
         'email': _emailController.text.trim(),
         'password': _passwordController.text,
-      });
-      await ApiClient.instance
-          .saveToken((body as Map<String, dynamic>)['token'] as String);
+      }) as Map<String, dynamic>;
+      await ApiClient.instance.saveTokens(
+        body['token'] as String,
+        body['refreshToken'] as String?,
+      );
       await AuthService.instance.refreshProfile();
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {

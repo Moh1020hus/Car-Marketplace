@@ -3,8 +3,9 @@ package com.souqsayarat.dealer.application;
 import com.souqsayarat.auth.PasswordResetCode;
 import com.souqsayarat.auth.PasswordResetCodeRepository;
 import com.souqsayarat.auth.VerificationPurpose;
+import com.souqsayarat.auth.application.RefreshTokenService;
+import com.souqsayarat.auth.application.RefreshTokenService.IssuedTokens;
 import com.souqsayarat.auth.application.port.PasswordHasher;
-import com.souqsayarat.auth.application.port.TokenIssuer;
 import com.souqsayarat.dealer.Dealer;
 import com.souqsayarat.dealer.DealerRepository;
 import com.souqsayarat.shared.error.ApplicationException;
@@ -35,7 +36,7 @@ class ContactVerificationServiceTests {
     private DealerRepository dealerRepository;
     private PasswordResetCodeRepository codeRepository;
     private RecordingCodeSender codeSender;
-    private TokenIssuer tokenIssuer;
+    private RefreshTokenService refreshTokenService;
     private ContactVerificationService service;
 
     /**
@@ -46,14 +47,14 @@ class ContactVerificationServiceTests {
         dealerRepository = mock(DealerRepository.class);
         codeRepository = mock(PasswordResetCodeRepository.class);
         codeSender = new RecordingCodeSender();
-        tokenIssuer = mock(TokenIssuer.class);
+        refreshTokenService = mock(RefreshTokenService.class);
         service = new ContactVerificationService(
                 dealerRepository,
                 codeRepository,
                 fakeHasher(),
                 () -> VALID_CODE,
                 codeSender,
-                tokenIssuer,
+                refreshTokenService,
                 Clock.fixed(NOW, ZoneOffset.UTC)
         );
     }
@@ -108,18 +109,18 @@ class ContactVerificationServiceTests {
     }
 
     /**
-     * Verifies a valid code verifies the email, consumes the code, and returns the first token.
+     * Verifies a valid code verifies the email, consumes the code, and starts the first session.
      */
     @Test
-    void confirmVerifiesEmailAndIssuesToken() {
+    void confirmVerifiesEmailAndIssuesTokenPair() {
         Dealer dealer = localDealer();
         PasswordResetCode verificationCode = activeCode(dealer);
         stubLookups(dealer, verificationCode);
-        when(tokenIssuer.generateToken(7L, "dealer@example.com")).thenReturn("jwt");
+        when(refreshTokenService.issue(dealer)).thenReturn(new IssuedTokens("jwt", "refresh"));
 
-        String token = service.confirmEmailVerification("dealer@example.com", VALID_CODE);
+        IssuedTokens tokens = service.confirmEmailVerification("dealer@example.com", VALID_CODE);
 
-        assertThat(token).isEqualTo("jwt");
+        assertThat(tokens).isEqualTo(new IssuedTokens("jwt", "refresh"));
         assertThat(dealer.isEmailVerified()).isTrue();
         assertThat(verificationCode.getConsumedAt()).isEqualTo(NOW);
         assertThat(verificationCode.getAttempts()).isEqualTo(1);
@@ -141,7 +142,7 @@ class ContactVerificationServiceTests {
 
         assertThat(verificationCode.getAttempts()).isEqualTo(1);
         assertThat(dealer.isEmailVerified()).isFalse();
-        verify(tokenIssuer, never()).generateToken(any(), any());
+        verify(refreshTokenService, never()).issue(any());
     }
 
     /**

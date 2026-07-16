@@ -50,6 +50,19 @@ class ApiRateLimitFilterTests {
     }
 
     /**
+     * Verifies that token refresh shares the strict authentication budget.
+     *
+     * @throws Exception when servlet filter execution fails
+     */
+    @Test
+    void metersRefreshEndpointUnderAuthenticationBudget() throws Exception {
+        ApiRateLimitFilter filter = filterWithAuthenticationLimit(1);
+
+        assertThat(invoke(filter, "POST", "/api/auth/refresh", "192.0.2.30").getStatus()).isEqualTo(200);
+        assertThat(invoke(filter, "POST", "/api/auth/refresh", "192.0.2.30").getStatus()).isEqualTo(429);
+    }
+
+    /**
      * Verifies email-verification requests share the strict authentication budget.
      *
      * @throws Exception when servlet filter execution fails

@@ -1,6 +1,6 @@
 package com.souqsayarat.auth.application;
 
-import com.souqsayarat.auth.application.port.TokenIssuer;
+import com.souqsayarat.auth.application.RefreshTokenService.IssuedTokens;
 import com.souqsayarat.auth.application.port.PasswordHasher;
 import com.souqsayarat.dealer.Dealer;
 import com.souqsayarat.dealer.DealerRepository;
@@ -29,7 +29,7 @@ class AuthServiceTests {
     private PasswordHasher passwordHasher;
 
     @Mock
-    private TokenIssuer tokenIssuer;
+    private RefreshTokenService refreshTokenService;
 
     @Mock
     private GoogleAuthService googleAuthService;
@@ -41,20 +41,21 @@ class AuthServiceTests {
      */
     @BeforeEach
     void setUp() {
-        service = new AuthService(dealerRepository, passwordHasher, tokenIssuer, googleAuthService);
+        service = new AuthService(dealerRepository, passwordHasher, refreshTokenService, googleAuthService);
     }
 
     /**
-     * Verifies successful local authentication and application-token issuance.
+     * Verifies successful local authentication and session-token issuance.
      */
     @Test
-    void logsInLocalDealerAndIssuesApplicationToken() {
+    void logsInLocalDealerAndIssuesTokenPair() {
         Dealer dealer = dealer("hash");
         when(dealerRepository.findByEmailIgnoreCase("dealer@example.com")).thenReturn(Optional.of(dealer));
         when(passwordHasher.matches("password", "hash")).thenReturn(true);
-        when(tokenIssuer.generateToken(7L, "dealer@example.com")).thenReturn("jwt");
+        when(refreshTokenService.issue(dealer)).thenReturn(new IssuedTokens("jwt", "refresh"));
 
-        assertThat(service.login("dealer@example.com", "password")).isEqualTo("jwt");
+        assertThat(service.login("dealer@example.com", "password"))
+                .isEqualTo(new IssuedTokens("jwt", "refresh"));
     }
 
     /**
@@ -70,7 +71,7 @@ class AuthServiceTests {
         assertThatThrownBy(() -> service.login("dealer@example.com", "password"))
                 .isInstanceOfSatisfying(ApplicationException.class,
                         exception -> assertThat(exception.type()).isEqualTo(ErrorType.EMAIL_NOT_VERIFIED));
-        verifyNoInteractions(tokenIssuer);
+        verifyNoInteractions(refreshTokenService);
     }
 
     /**
@@ -84,22 +85,22 @@ class AuthServiceTests {
         assertThatThrownBy(() -> service.login("dealer@example.com", "password"))
                 .isInstanceOfSatisfying(ApplicationException.class,
                         exception -> assertThat(exception.type()).isEqualTo(ErrorType.UNAUTHORIZED));
-        verifyNoInteractions(passwordHasher, tokenIssuer);
+        verifyNoInteractions(passwordHasher, refreshTokenService);
     }
 
     /**
-     * Verifies that Google authentication delegates identity rules and returns an application token.
+     * Verifies that Google authentication delegates identity rules and returns a token pair.
      */
     @Test
-    void authenticatesGoogleDealerAndIssuesApplicationToken() {
+    void authenticatesGoogleDealerAndIssuesTokenPair() {
         Dealer dealer = dealer(null);
         when(googleAuthService.authenticate("google-token")).thenReturn(dealer);
-        when(tokenIssuer.generateToken(7L, "dealer@example.com")).thenReturn("jwt");
+        when(refreshTokenService.issue(dealer)).thenReturn(new IssuedTokens("jwt", "refresh"));
 
         AuthService.AuthenticatedDealer result = service.authenticateWithGoogle("google-token");
 
         assertThat(result.dealer()).isSameAs(dealer);
-        assertThat(result.token()).isEqualTo("jwt");
+        assertThat(result.tokens()).isEqualTo(new IssuedTokens("jwt", "refresh"));
     }
 
     /**

@@ -85,9 +85,32 @@ purpose, attempt counter, expiry, consumption timestamp. The `purpose` column re
 `VerificationPurpose`; email verification already shares this table and future phone
 verification can use the same mechanism.
 
+## Sessions: access and refresh tokens (roadmap feature 4)
+
+Every successful sign-in (`POST /api/auth/login`, `POST /api/auth/google`,
+`POST /api/auth/email-verification/confirm`) returns a pair:
+
+- `token` — a JWT access token, now short-lived (15 minutes by default).
+- `refreshToken` — an opaque 256-bit token valid for 30 days, stored server-side only as a
+  SHA-256 hash in `refresh_tokens` (migration `V12`).
+
+`POST /api/auth/refresh` `{ "refreshToken" }` (public, metered under the authentication
+rate-limit budget) exchanges a valid refresh token for a fresh pair and retires the old one.
+Rotated tokens form a **family**; presenting an already-rotated token is treated as theft and
+revokes the entire family, killing both the attacker's and the stale client's sessions. All
+rotation failures return the same 401 `"Invalid refresh token"`.
+
+`POST /api/auth/logout` `{ "refreshToken" }` (authenticated) revokes the presented session
+family; unknown or foreign tokens are ignored silently so the endpoint stays idempotent and
+cannot probe or revoke other accounts' sessions.
+
+Sessions are revoked in bulk (`revokeAll`) on password reset and password change. The
+Flutter client stores both tokens in secure storage, transparently refreshes once on a 401
+and retries the request, and calls logout before clearing local state.
+
 ### Follow-ups scheduled on the roadmap
 
-- Feature 4 (refresh tokens) will revoke all active refresh tokens when a reset succeeds.
+- Account deletion (feature 5) will also revoke all refresh tokens.
 
 ## Change password and first password (roadmap feature 3)
 

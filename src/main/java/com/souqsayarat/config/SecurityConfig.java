@@ -43,6 +43,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/dealers/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/listings/**", "/api/dealers/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/dealers", "/api/auth/login", "/api/auth/google",
+                                "/api/auth/refresh",
                                 "/api/auth/password/forgot", "/api/auth/password/reset",
                                 "/api/auth/email-verification/request", "/api/auth/email-verification/confirm").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/google/link").authenticated()

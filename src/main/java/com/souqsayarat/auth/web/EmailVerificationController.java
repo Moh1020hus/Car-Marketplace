@@ -1,5 +1,6 @@
 package com.souqsayarat.auth.web;
 
+import com.souqsayarat.auth.application.RefreshTokenService.IssuedTokens;
 import com.souqsayarat.dealer.application.ContactVerificationService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -36,15 +37,15 @@ public class EmailVerificationController {
     }
 
     /**
-     * Confirms ownership of a local account email and returns its first access token.
+     * Confirms ownership of a local account email and returns its first token pair.
      *
      * @param request validated email and code payload
-     * @return application access token
+     * @return access and refresh token response
      */
     @PostMapping("/confirm")
     public LoginResponse confirm(@Valid @RequestBody EmailVerificationConfirmRequest request) {
-        String token = contactVerificationService.confirmEmailVerification(
+        IssuedTokens tokens = contactVerificationService.confirmEmailVerification(
                 request.email(), request.code());
-        return new LoginResponse(token);
+        return new LoginResponse(tokens.accessToken(), tokens.refreshToken());
     }
 }

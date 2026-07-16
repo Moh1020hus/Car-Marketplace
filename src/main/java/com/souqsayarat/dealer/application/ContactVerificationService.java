@@ -3,9 +3,10 @@ package com.souqsayarat.dealer.application;
 import com.souqsayarat.auth.PasswordResetCode;
 import com.souqsayarat.auth.PasswordResetCodeRepository;
 import com.souqsayarat.auth.VerificationPurpose;
+import com.souqsayarat.auth.application.RefreshTokenService;
+import com.souqsayarat.auth.application.RefreshTokenService.IssuedTokens;
 import com.souqsayarat.auth.application.port.CodeGenerator;
 import com.souqsayarat.auth.application.port.PasswordHasher;
-import com.souqsayarat.auth.application.port.TokenIssuer;
 import com.souqsayarat.auth.application.port.VerificationCodeSender;
 import com.souqsayarat.dealer.Dealer;
 import com.souqsayarat.dealer.DealerRepository;
@@ -32,7 +33,7 @@ public class ContactVerificationService {
     private final PasswordHasher passwordHasher;
     private final CodeGenerator codeGenerator;
     private final VerificationCodeSender codeSender;
-    private final TokenIssuer tokenIssuer;
+    private final RefreshTokenService refreshTokenService;
     private final Clock clock;
 
     /**
@@ -43,7 +44,7 @@ public class ContactVerificationService {
      * @param passwordHasher abstraction used to hash and compare verification codes
      * @param codeGenerator abstraction producing unpredictable one-time codes
      * @param codeSender abstraction delivering the code to the account email
-     * @param tokenIssuer abstraction issuing the first token after verification
+     * @param refreshTokenService service starting the first session after verification
      * @param clock clock used for expiry decisions
      */
     public ContactVerificationService(DealerRepository dealerRepository,
@@ -51,14 +52,14 @@ public class ContactVerificationService {
                                       PasswordHasher passwordHasher,
                                       CodeGenerator codeGenerator,
                                       VerificationCodeSender codeSender,
-                                      TokenIssuer tokenIssuer,
+                                      RefreshTokenService refreshTokenService,
                                       Clock clock) {
         this.dealerRepository = dealerRepository;
         this.verificationCodeRepository = verificationCodeRepository;
         this.passwordHasher = passwordHasher;
         this.codeGenerator = codeGenerator;
         this.codeSender = codeSender;
-        this.tokenIssuer = tokenIssuer;
+        this.refreshTokenService = refreshTokenService;
         this.clock = clock;
     }
 
@@ -89,18 +90,18 @@ public class ContactVerificationService {
     }
 
     /**
-     * Verifies a local email address and issues the account's first access token.
+     * Verifies a local email address and starts the account's first session.
      *
      * <p>All confirmation failures use one response. Failed-attempt updates remain committed
      * so a caller cannot retry a code indefinitely.</p>
      *
      * @param email local account email
      * @param code one-time code delivered to that email
-     * @return signed access token after successful verification
+     * @return access and refresh token pair after successful verification
      * @throws ApplicationException when the account or code is invalid, expired, or exhausted
      */
     @Transactional(noRollbackFor = ApplicationException.class)
-    public String confirmEmailVerification(String email, String code) {
+    public IssuedTokens confirmEmailVerification(String email, String code) {
         Dealer dealer = dealerRepository.findByEmailIgnoreCase(email)
                 .filter(this::requiresVerification)
                 .orElseThrow(this::invalidCode);
@@ -123,7 +124,7 @@ public class ContactVerificationService {
 
         verificationCode.setConsumedAt(now);
         dealer.setEmailVerified(true);
-        return tokenIssuer.generateToken(dealer.getId(), dealer.getEmail());
+        return refreshTokenService.issue(dealer);
     }
 
     /**

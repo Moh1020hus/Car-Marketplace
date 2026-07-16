@@ -1,6 +1,6 @@
 package com.souqsayarat.auth.application;
 
-import com.souqsayarat.auth.application.port.TokenIssuer;
+import com.souqsayarat.auth.application.RefreshTokenService.IssuedTokens;
 import com.souqsayarat.auth.application.port.PasswordHasher;
 import com.souqsayarat.dealer.Dealer;
 import com.souqsayarat.dealer.DealerRepository;
@@ -13,7 +13,7 @@ public class AuthService {
 
     private final DealerRepository dealerRepository;
     private final PasswordHasher passwordHasher;
-    private final TokenIssuer tokenIssuer;
+    private final RefreshTokenService refreshTokenService;
     private final GoogleAuthService googleAuthService;
 
     /**
@@ -21,26 +21,27 @@ public class AuthService {
      *
      * @param dealerRepository repository used to locate dealer accounts
      * @param passwordHasher abstraction used to verify local passwords
-     * @param tokenIssuer abstraction used to issue application access tokens
+     * @param refreshTokenService service issuing access and refresh token pairs
      * @param googleAuthService service that applies Google account rules
      */
     public AuthService(DealerRepository dealerRepository, PasswordHasher passwordHasher,
-                       TokenIssuer tokenIssuer, GoogleAuthService googleAuthService) {
+                       RefreshTokenService refreshTokenService, GoogleAuthService googleAuthService) {
         this.dealerRepository = dealerRepository;
         this.passwordHasher = passwordHasher;
-        this.tokenIssuer = tokenIssuer;
+        this.refreshTokenService = refreshTokenService;
         this.googleAuthService = googleAuthService;
     }
 
     /**
-     * Authenticates a local account and issues an application token when the password matches.
+     * Authenticates a local account and starts a session when the password matches.
      *
      * @param email dealer email supplied by the client
      * @param password raw password supplied by the client
-     * @return a signed application access token
-     * @throws ApplicationException when the account is absent or the password is invalid
+     * @return access and refresh token pair
+     * @throws ApplicationException when the account is absent, the password is invalid,
+     *         or the email is not verified yet
      */
-    public String login(String email, String password) {
+    public IssuedTokens login(String email, String password) {
         Dealer dealer = dealerRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(this::invalidCredentials);
 
@@ -52,19 +53,18 @@ public class AuthService {
             throw new ApplicationException(ErrorType.EMAIL_NOT_VERIFIED, "Email verification required");
         }
 
-
-        return issueToken(dealer);
+        return refreshTokenService.issue(dealer);
     }
 
     /**
-     * Authenticates or creates a Google-backed dealer and issues an application token.
+     * Authenticates or creates a Google-backed dealer and starts a session.
      *
      * @param idToken Google ID token received by the client
-     * @return the authenticated dealer together with the application token
+     * @return the authenticated dealer together with its token pair
      */
     public AuthenticatedDealer authenticateWithGoogle(String idToken) {
         Dealer dealer = googleAuthService.authenticate(idToken);
-        return new AuthenticatedDealer(dealer, issueToken(dealer));
+        return new AuthenticatedDealer(dealer, refreshTokenService.issue(dealer));
     }
 
     /**
@@ -79,16 +79,6 @@ public class AuthService {
     }
 
     /**
-     * Issues an application token containing the supplied dealer identity.
-     *
-     * @param dealer authenticated dealer
-     * @return generated application token
-     */
-    private String issueToken(Dealer dealer) {
-        return tokenIssuer.generateToken(dealer.getId(), dealer.getEmail());
-    }
-
-    /**
      * Creates the uniform authentication error used to avoid exposing which credential failed.
      *
      * @return unauthorized application exception
@@ -97,6 +87,6 @@ public class AuthService {
         return new ApplicationException(ErrorType.UNAUTHORIZED, "Invalid credentials");
     }
 
-    public record AuthenticatedDealer(Dealer dealer, String token) {
+    public record AuthenticatedDealer(Dealer dealer, IssuedTokens tokens) {
     }
 }

@@ -1,5 +1,6 @@
 package com.souqsayarat.dealer.application;
 
+import com.souqsayarat.auth.application.RefreshTokenService;
 import com.souqsayarat.auth.application.port.PasswordHasher;
 import com.souqsayarat.dealer.Dealer;
 import com.souqsayarat.dealer.DealerRepository;
@@ -13,16 +14,20 @@ public class PasswordChangeService {
 
     private final DealerRepository dealerRepository;
     private final PasswordHasher passwordHasher;
+    private final RefreshTokenService refreshTokenService;
 
     /**
-     * Creates the password-change use case with persistence and hashing ports.
+     * Creates the password-change use case with persistence and security dependencies.
      *
      * @param dealerRepository repository used to load the authenticated account
      * @param passwordHasher abstraction used to verify and hash passwords
+     * @param refreshTokenService service revoking other sessions after a change
      */
-    public PasswordChangeService(DealerRepository dealerRepository, PasswordHasher passwordHasher) {
+    public PasswordChangeService(DealerRepository dealerRepository, PasswordHasher passwordHasher,
+                                 RefreshTokenService refreshTokenService) {
         this.dealerRepository = dealerRepository;
         this.passwordHasher = passwordHasher;
+        this.refreshTokenService = refreshTokenService;
     }
 
     /**
@@ -50,5 +55,6 @@ public class PasswordChangeService {
         }
 
         dealer.setPasswordHash(passwordHasher.hash(newPassword));
+        refreshTokenService.revokeAll(dealerId);
     }
 }

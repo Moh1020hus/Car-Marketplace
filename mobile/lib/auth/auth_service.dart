@@ -58,7 +58,10 @@ class AuthService {
       ) as Map<String, dynamic>;
       final dealer =
           Dealer.fromJson(response['dealer'] as Map<String, dynamic>);
-      await ApiClient.instance.saveToken(response['token'] as String);
+      await ApiClient.instance.saveTokens(
+        response['token'] as String,
+        response['refreshToken'] as String?,
+      );
       _setCurrentDealer(dealer);
       return dealer;
     } catch (_) {
@@ -68,6 +71,7 @@ class AuthService {
   }
 
   Future<void> signOut() async {
+    await ApiClient.instance.logoutSession();
     await ApiClient.instance.clearToken();
     _setCurrentDealer(null);
     await _signOutGoogle();

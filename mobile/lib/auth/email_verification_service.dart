@@ -34,7 +34,10 @@ class EmailVerificationService {
         'code': code,
       },
     ) as Map<String, dynamic>;
-    await _apiClient.saveToken(response['token'] as String);
+    await _apiClient.saveTokens(
+      response['token'] as String,
+      response['refreshToken'] as String?,
+    );
     await _refreshProfile();
   }
 }

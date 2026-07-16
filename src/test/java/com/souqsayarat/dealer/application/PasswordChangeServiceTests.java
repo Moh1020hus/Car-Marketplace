@@ -1,5 +1,6 @@
 package com.souqsayarat.dealer.application;
 
+import com.souqsayarat.auth.application.RefreshTokenService;
 import com.souqsayarat.auth.application.port.PasswordHasher;
 import com.souqsayarat.dealer.Dealer;
 import com.souqsayarat.dealer.DealerRepository;
@@ -13,11 +14,14 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class PasswordChangeServiceTests {
 
     private DealerRepository dealerRepository;
+    private RefreshTokenService refreshTokenService;
     private PasswordChangeService service;
 
     /**
@@ -26,11 +30,13 @@ class PasswordChangeServiceTests {
     @BeforeEach
     void setUp() {
         dealerRepository = mock(DealerRepository.class);
-        service = new PasswordChangeService(dealerRepository, fakeHasher());
+        refreshTokenService = mock(RefreshTokenService.class);
+        service = new PasswordChangeService(dealerRepository, fakeHasher(), refreshTokenService);
     }
 
     /**
-     * Verifies that a local account with the correct current password receives the new hash.
+     * Verifies that a local account with the correct current password receives the new hash
+     * and loses every other active session.
      */
     @Test
     void changesPasswordWhenCurrentPasswordMatches() {
@@ -40,6 +46,7 @@ class PasswordChangeServiceTests {
         service.changePassword(7L, "old-password", "new-password-1");
 
         assertThat(dealer.getPasswordHash()).isEqualTo("hash:new-password-1");
+        verify(refreshTokenService).revokeAll(7L);
     }
 
     /**

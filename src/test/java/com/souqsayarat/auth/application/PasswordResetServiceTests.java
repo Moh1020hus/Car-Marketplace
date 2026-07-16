@@ -34,6 +34,7 @@ class PasswordResetServiceTests {
     private DealerRepository dealerRepository;
     private PasswordResetCodeRepository codeRepository;
     private RecordingCodeSender codeSender;
+    private RefreshTokenService refreshTokenService;
     private PasswordResetService service;
 
     /**
@@ -44,9 +45,10 @@ class PasswordResetServiceTests {
         dealerRepository = mock(DealerRepository.class);
         codeRepository = mock(PasswordResetCodeRepository.class);
         codeSender = new RecordingCodeSender();
+        refreshTokenService = mock(RefreshTokenService.class);
         service = new PasswordResetService(
                 dealerRepository, codeRepository, fakeHasher(), () -> VALID_CODE,
-                codeSender, Clock.fixed(NOW, ZoneOffset.UTC));
+                codeSender, refreshTokenService, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     /**
@@ -114,6 +116,7 @@ class PasswordResetServiceTests {
         assertThat(resetCode.getConsumedAt()).isEqualTo(NOW);
         assertThat(dealer.isEmailVerified()).isTrue();
         assertThat(resetCode.getAttempts()).isEqualTo(1);
+        verify(refreshTokenService).revokeAll(7L);
     }
 
     /**

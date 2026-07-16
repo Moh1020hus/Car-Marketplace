@@ -8,7 +8,12 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-@SpringBootTest(properties = "storage.s3.auto-create-bucket=false")
+// The authentication rate-limit budget is raised because every MockMvc request shares one
+// client key; suite-wide auth traffic would otherwise trip the 20-per-minute product default.
+@SpringBootTest(properties = {
+        "storage.s3.auto-create-bucket=false",
+        "app.rate-limit.authentication-requests=1000"
+})
 @AutoConfigureMockMvc
 @Transactional
 public abstract class MvcIntegrationTestSupport {

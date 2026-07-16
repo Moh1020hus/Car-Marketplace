@@ -30,7 +30,9 @@ app:
 
 jwt:
   secret: ${JWT_SECRET:change-me-to-a-random-32-byte-minimum-secret-before-deploying}
-  expiration-minutes: ${JWT_EXPIRATION_MINUTES:1440}
+  # Access tokens are short-lived; clients stay signed in by rotating their
+  # 30-day refresh token via POST /api/auth/refresh.
+  expiration-minutes: ${JWT_EXPIRATION_MINUTES:15}
 
 notification:
   # Verification-code delivery channel: 'log' (dev only, writes codes to the app log)

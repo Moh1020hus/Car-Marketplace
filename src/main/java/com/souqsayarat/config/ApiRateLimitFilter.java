@@ -99,6 +99,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
         if ("POST".equals(method) && (
                 "/api/auth/login".equals(path)
                         || "/api/auth/google".equals(path)
+                        || "/api/auth/refresh".equals(path)
                         || "/api/auth/password/forgot".equals(path)
                         || "/api/auth/password/reset".equals(path)
                         || "/api/auth/email-verification/request".equals(path)

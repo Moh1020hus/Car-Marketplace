@@ -32,6 +32,7 @@ class ApiClient {
   static final ApiClient instance = ApiClient();
 
   static const _tokenKey = 'auth_token';
+  static const _refreshTokenKey = 'refresh_token';
   static const _requestTimeout = Duration(seconds: 20);
 
   final http.Client _httpClient;
@@ -40,10 +41,16 @@ class ApiClient {
   final Random _random = Random.secure();
 
   String? _cachedToken;
+  String? _cachedRefreshToken;
   int? _cachedDealerId;
+  Future<bool>? _refreshInFlight;
 
   Future<String?> get token async {
     return _cachedToken ??= await _storage.read(key: _tokenKey);
+  }
+
+  Future<String?> get refreshToken async {
+    return _cachedRefreshToken ??= await _storage.read(key: _refreshTokenKey);
   }
 
   Future<int?> get dealerId async {
@@ -57,17 +64,24 @@ class ApiClient {
   Future<bool> get isLoggedIn async => (await token) != null;
   Stream<bool> get authStateChanges => _authStateController.stream;
 
-  Future<void> saveToken(String token) async {
+  /// Stores a freshly issued token pair; sessions always carry both tokens.
+  Future<void> saveTokens(String token, String? refreshToken) async {
     _cachedToken = token;
     _cachedDealerId = _decodeDealerId(token);
     await _storage.write(key: _tokenKey, value: token);
+    if (refreshToken != null) {
+      _cachedRefreshToken = refreshToken;
+      await _storage.write(key: _refreshTokenKey, value: refreshToken);
+    }
     _authStateController.add(true);
   }
 
   Future<void> clearToken() async {
     _cachedToken = null;
+    _cachedRefreshToken = null;
     _cachedDealerId = null;
     await _storage.delete(key: _tokenKey);
+    await _storage.delete(key: _refreshTokenKey);
     _authStateController.add(false);
   }
 
@@ -104,11 +118,10 @@ class ApiClient {
         .replace(queryParameters: cleanQuery.isEmpty ? null : cleanQuery);
   }
 
-  Future<dynamic> get(String path, {Map<String, dynamic>? query}) async {
-    final response = await _httpClient
+  Future<dynamic> get(String path, {Map<String, dynamic>? query}) {
+    return _send(() async => _httpClient
         .get(_uri(path, query), headers: await _headers())
-        .timeout(_requestTimeout);
-    return _handle(response);
+        .timeout(_requestTimeout));
   }
 
   Future<ApiPage<T>> getPage<T>(
@@ -123,15 +136,14 @@ class ApiClient {
     return ApiPage.fromJson(body, decodeItem);
   }
 
-  Future<dynamic> post(String path, {Object? body}) async {
-    final response = await _httpClient
+  Future<dynamic> post(String path, {Object? body}) {
+    return _send(() async => _httpClient
         .post(
           _uri(path),
           headers: await _headers(json: true),
           body: body == null ? null : jsonEncode(body),
         )
-        .timeout(_requestTimeout);
-    return _handle(response);
+        .timeout(_requestTimeout));
   }
 
   Future<dynamic> uploadBytes(
@@ -140,44 +152,109 @@ class ApiClient {
     required List<int> bytes,
     required String fileName,
     String contentType = 'image/jpeg',
-  }) async {
-    final request = http.MultipartRequest('POST', _uri(path));
-    request.headers.addAll(await _headers());
-    request.files.add(http.MultipartFile.fromBytes(
-      fieldName,
-      bytes,
-      filename: fileName,
-      contentType: MediaType.parse(contentType),
-    ));
-    final streamed =
-        await _httpClient.send(request).timeout(const Duration(seconds: 60));
-    final response = await http.Response.fromStream(streamed);
-    return _handle(response);
+  }) {
+    return _send(() async {
+      final request = http.MultipartRequest('POST', _uri(path));
+      request.headers.addAll(await _headers());
+      request.files.add(http.MultipartFile.fromBytes(
+        fieldName,
+        bytes,
+        filename: fileName,
+        contentType: MediaType.parse(contentType),
+      ));
+      final streamed =
+          await _httpClient.send(request).timeout(const Duration(seconds: 60));
+      return http.Response.fromStream(streamed);
+    });
   }
 
   Future<dynamic> put(
     String path, {
     Object? body,
     bool clearTokenOnUnauthorized = true,
-  }) async {
-    final response = await _httpClient
-        .put(
-          _uri(path),
-          headers: await _headers(json: true),
-          body: body == null ? null : jsonEncode(body),
-        )
-        .timeout(_requestTimeout);
-    return _handle(
-      response,
+  }) {
+    return _send(
+      () async => _httpClient
+          .put(
+            _uri(path),
+            headers: await _headers(json: true),
+            body: body == null ? null : jsonEncode(body),
+          )
+          .timeout(_requestTimeout),
       clearTokenOnUnauthorized: clearTokenOnUnauthorized,
     );
   }
 
-  Future<dynamic> delete(String path) async {
-    final response = await _httpClient
+  Future<dynamic> delete(String path) {
+    return _send(() async => _httpClient
         .delete(_uri(path), headers: await _headers())
-        .timeout(_requestTimeout);
-    return _handle(response);
+        .timeout(_requestTimeout));
+  }
+
+  /// Executes a request and retries it once after a successful token refresh.
+  ///
+  /// The request closure rebuilds headers on every attempt so the retry picks
+  /// up the rotated access token.
+  Future<dynamic> _send(
+    Future<http.Response> Function() request, {
+    bool clearTokenOnUnauthorized = true,
+  }) async {
+    var response = await request();
+    if (response.statusCode == 401 && await _tryRefresh()) {
+      response = await request();
+    }
+    return _handle(response, clearTokenOnUnauthorized: clearTokenOnUnauthorized);
+  }
+
+  /// Rotates the session once for concurrent callers; false when impossible.
+  Future<bool> _tryRefresh() async {
+    final raw = await refreshToken;
+    if (raw == null) return false;
+    final pending = _refreshInFlight ??=
+        _refreshSession(raw).whenComplete(() => _refreshInFlight = null);
+    return pending;
+  }
+
+  /// Exchanges the stored refresh token for a new pair via the public endpoint.
+  Future<bool> _refreshSession(String rawRefreshToken) async {
+    try {
+      final response = await _httpClient
+          .post(
+            _uri('/api/auth/refresh'),
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Request-Id': _newRequestId(),
+            },
+            body: jsonEncode({'refreshToken': rawRefreshToken}),
+          )
+          .timeout(_requestTimeout);
+      if (response.statusCode != 200) return false;
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      await saveTokens(
+        body['token'] as String,
+        body['refreshToken'] as String?,
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Revokes the current session on the server; safe to call when offline.
+  Future<void> logoutSession() async {
+    final raw = await refreshToken;
+    if (raw == null) return;
+    try {
+      await _httpClient
+          .post(
+            _uri('/api/auth/logout'),
+            headers: await _headers(json: true),
+            body: jsonEncode({'refreshToken': raw}),
+          )
+          .timeout(_requestTimeout);
+    } catch (_) {
+      // Local sign-out proceeds even when the server is unreachable.
+    }
   }
 
   Future<dynamic> _handle(

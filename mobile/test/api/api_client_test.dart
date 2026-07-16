@@ -17,7 +17,7 @@ void main() {
   test('broadcasts login and logout changes', () async {
     final events = ApiClient.instance.authStateChanges.take(2).toList();
 
-    await ApiClient.instance.saveToken('test-token');
+    await ApiClient.instance.saveTokens('test-token', 'test-refresh');
     await ApiClient.instance.clearToken();
 
     expect(await events, [true, false]);
@@ -31,12 +31,57 @@ void main() {
         return http.Response('{}', 200);
       }),
     );
-    await client.saveToken('opaque-token');
+    await client.saveTokens('opaque-token', null);
 
     await client.get('/api/dealers/me');
 
     expect(captured.headers['Authorization'], 'Bearer opaque-token');
     expect(captured.headers['X-Request-Id'], startsWith('mobile-'));
+  });
+
+  test('refreshes the session once and retries the failed request', () async {
+    final requestedPaths = <String>[];
+    final client = ApiClient(
+      httpClient: MockClient((request) async {
+        requestedPaths.add(request.url.path);
+        if (request.url.path == '/api/auth/refresh') {
+          expect(jsonDecode(request.body)['refreshToken'], 'refresh-1');
+          return http.Response(
+            jsonEncode({'token': 'token-2', 'refreshToken': 'refresh-2'}),
+            200,
+          );
+        }
+        final authorization = request.headers['Authorization'];
+        if (authorization == 'Bearer token-2') {
+          return http.Response('{"id": 7}', 200);
+        }
+        return http.Response('', 401);
+      }),
+    );
+    await client.saveTokens('token-1', 'refresh-1');
+
+    final body = await client.get('/api/dealers/me');
+
+    expect(body, {'id': 7});
+    expect(requestedPaths,
+        ['/api/dealers/me', '/api/auth/refresh', '/api/dealers/me']);
+    expect(await client.token, 'token-2');
+    expect(await client.refreshToken, 'refresh-2');
+  });
+
+  test('clears the session when refresh is rejected', () async {
+    final client = ApiClient(
+      httpClient: MockClient((request) async {
+        return http.Response('', 401);
+      }),
+    );
+    await client.saveTokens('token-1', 'refresh-1');
+
+    await expectLater(
+      client.get('/api/dealers/me'),
+      throwsA(isA<ApiException>()),
+    );
+    expect(await client.isLoggedIn, isFalse);
   });
 
   test('parses the standardized rate-limit response', () async {

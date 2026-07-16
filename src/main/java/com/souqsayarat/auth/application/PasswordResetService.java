@@ -31,6 +31,7 @@ public class PasswordResetService {
     private final PasswordHasher passwordHasher;
     private final CodeGenerator codeGenerator;
     private final VerificationCodeSender codeSender;
+    private final RefreshTokenService refreshTokenService;
     private final Clock clock;
 
     /**
@@ -41,6 +42,7 @@ public class PasswordResetService {
      * @param passwordHasher abstraction used to hash codes and the replacement password
      * @param codeGenerator abstraction producing unpredictable one-time codes
      * @param codeSender abstraction delivering codes to the account email
+     * @param refreshTokenService service revoking sessions after a successful reset
      * @param clock clock used for expiry decisions
      */
     public PasswordResetService(DealerRepository dealerRepository,
@@ -48,12 +50,14 @@ public class PasswordResetService {
                                 PasswordHasher passwordHasher,
                                 CodeGenerator codeGenerator,
                                 VerificationCodeSender codeSender,
+                                RefreshTokenService refreshTokenService,
                                 Clock clock) {
         this.dealerRepository = dealerRepository;
         this.passwordResetCodeRepository = passwordResetCodeRepository;
         this.passwordHasher = passwordHasher;
         this.codeGenerator = codeGenerator;
         this.codeSender = codeSender;
+        this.refreshTokenService = refreshTokenService;
         this.clock = clock;
     }
 
@@ -123,6 +127,7 @@ public class PasswordResetService {
         resetCode.setConsumedAt(now);
         dealer.setPasswordHash(passwordHasher.hash(newPassword));
         dealer.setEmailVerified(true);
+        refreshTokenService.revokeAll(dealer.getId());
     }
 
     /**

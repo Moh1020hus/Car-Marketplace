@@ -61,7 +61,7 @@ void main() {
       }),
     );
     final service = PasswordService(apiClient: apiClient);
-    await apiClient.saveToken('dealer-token');
+    await apiClient.saveTokens('dealer-token', null);
 
     await service.changePassword(
       currentPassword: 'old-password',
@@ -113,7 +113,7 @@ void main() {
       }),
     );
     final service = PasswordService(apiClient: apiClient);
-    await apiClient.saveToken('still-valid-token');
+    await apiClient.saveTokens('still-valid-token', null);
 
     await expectLater(
       service.changePassword(

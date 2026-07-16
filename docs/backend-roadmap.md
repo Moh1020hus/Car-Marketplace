@@ -91,7 +91,7 @@ Built first, alone, so the flows that depend on it stay small.
 - **Tests**: unit (both account kinds, wrong current password), web integration.
 - **Size**: S.
 
-### 4. Refresh tokens, logout, and revocation
+### 4. Refresh tokens, logout, and revocation — ✅ shipped 2026-07-16
 
 Access tokens currently live 24 h and cannot be revoked. Target: 15-minute access tokens plus
 rotating, revocable refresh tokens.
