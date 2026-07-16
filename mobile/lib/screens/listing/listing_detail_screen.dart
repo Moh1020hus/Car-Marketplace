@@ -8,6 +8,7 @@ import '../../models/public_dealer.dart';
 import '../../saved/saved_listings_service.dart';
 import '../../models/vehicle_options.dart';
 import '../../widgets/listing_card.dart';
+import '../../widgets/listing_image.dart';
 import '../../widgets/liquid_glass.dart';
 import '../../widgets/skeleton.dart';
 
@@ -360,15 +361,11 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
             controller: _pageController,
             itemCount: images.length,
             onPageChanged: (i) => setState(() => _imagePage = i),
-            itemBuilder: (context, index) => Image.network(
-              images[index].url,
+            itemBuilder: (context, index) => ListingPhoto(
+              url: images[index].url,
               fit: BoxFit.cover,
               width: double.infinity,
-              errorBuilder: (context, error, stackTrace) => Container(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                child: const Center(
-                    child: Icon(Icons.broken_image_outlined, size: 48)),
-              ),
+              memCacheWidth: ListingPhotoSizes.gallery,
             ),
           ),
           if (images.length > 1)

@@ -4,6 +4,7 @@ import '../models/listing.dart';
 import '../screens/listing/listing_detail_screen.dart';
 import '../theme.dart';
 import 'liquid_glass.dart';
+import 'listing_image.dart';
 
 class PremiumFeaturedBadge extends StatelessWidget {
   final double fontSize;
@@ -78,21 +79,12 @@ class ListingGridCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (listing.coverImageUrl != null)
-                      Image.network(
-                        listing.coverImageUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const _CarPlaceholder(
-                          width: double.infinity,
-                          height: double.infinity,
-                        ),
-                      )
-                    else
-                      const _CarPlaceholder(
-                        width: double.infinity,
-                        height: double.infinity,
-                      ),
+                    ListingPhoto(
+                      url: listing.coverImageUrl,
+                      width: double.infinity,
+                      height: double.infinity,
+                      memCacheWidth: ListingPhotoSizes.gridCard,
+                    ),
                     const DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
@@ -274,16 +266,12 @@ class ListingCard extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(AppRadii.image),
-            child: listing.coverImageUrl != null
-                ? Image.network(
-                    listing.coverImageUrl!,
-                    width: 94,
-                    height: 94,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        const _CarPlaceholder(),
-                  )
-                : const _CarPlaceholder(),
+            child: ListingPhoto(
+              url: listing.coverImageUrl,
+              width: 94,
+              height: 94,
+              memCacheWidth: ListingPhotoSizes.rowThumb,
+            ),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -375,30 +363,3 @@ class ListingCard extends StatelessWidget {
   }
 }
 
-class _CarPlaceholder extends StatelessWidget {
-  final double width;
-  final double height;
-
-  const _CarPlaceholder({
-    this.width = 94,
-    this.height = 94,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark
-            ? AppColors.surface
-            : AppColors.linen,
-      ),
-      child: Icon(
-        Icons.directions_car_filled_rounded,
-        size: 38,
-        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.82),
-      ),
-    );
-  }
-}
