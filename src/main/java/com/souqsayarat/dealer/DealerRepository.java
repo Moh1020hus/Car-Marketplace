@@ -3,6 +3,7 @@ package com.souqsayarat.dealer;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -43,4 +44,16 @@ public interface DealerRepository extends JpaRepository<Dealer, Long> {
      * @return {@code true} when an account already uses the email
      */
     boolean existsByEmailIgnoreCase(String email);
+
+    /**
+     * Downgrades paid subscriptions whose expiry timestamp has passed.
+     *
+     * @param free tier applied to expired rows
+     * @return number of downgraded dealers
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE Dealer d SET d.subscriptionTier = :free, d.subscriptionExpiresAt = null, "
+            + "d.version = d.version + 1 "
+            + "WHERE d.subscriptionTier <> :free AND d.subscriptionExpiresAt < CURRENT_TIMESTAMP")
+    int downgradeExpiredSubscriptions(@Param("free") SubscriptionTier free);
 }

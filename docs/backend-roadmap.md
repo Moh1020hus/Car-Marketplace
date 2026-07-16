@@ -202,23 +202,27 @@ account-keyed brake alongside it.
 
 ## Phase 3 — Monetization enforcement
 
-### 10. Subscription management
+### 10. Subscription management — ✅ shipped 2026-07-16
 
 Payments in Syria are realistically manual (cash/hawala), so the design makes entitlement
 first-class and the payment rail pluggable later.
 
-- **Migration** `V16__subscription_expiry.sql`: `subscription_expires_at` on dealers.
+- **Migration** `V16__subscription_expiry.sql`: nullable `subscription_expires_at` on dealers
+  (NULL = no expiry: normal for FREE, admin-granted indefinite for paid tiers).
 - **Application**: `dealer.application.SubscriptionService` — the *only* place that answers
   entitlement questions (`effectiveTier(dealer)` returns FREE when expired). `ListingCommandService`
-  switches from reading the enum directly to this service (SRP: quota policy leaves the CRUD
-  service). Admin endpoint from feature 8 sets tier + expiry after a manual payment.
-- **Scheduler**: `dealer.infrastructure.scheduling.SubscriptionExpiryScheduler` downgrades
-  expired rows (same pattern as `BoostExpiryScheduler`).
+  switched from reading the enum directly to this service (SRP: quota policy leaves the CRUD
+  service). `PUT /api/admin/dealers/{id}/subscription` sets tier + expiry after a manual payment
+  (FREE never carries an expiry; paid expiry must be in the future).
+- **Scheduler**: `dealer.infrastructure.scheduling.SubscriptionExpiryScheduler` bulk-downgrades
+  expired rows (same pattern as `BoostExpiryScheduler`; entitlement is already correct
+  pre-downgrade via `effectiveTier`).
 - **Future port**: `dealer.application.port.PaymentProvider` defined with a single
   `confirmPayment(reference)` shape but **no adapter yet** — documented as intentionally
   unimplemented until a Syria-viable provider is chosen (OCP: adding one later is a new
   adapter, not a redesign).
-- **Tests**: unit (expiry boundaries), scheduler test, integration for quota downgrade.
+- **Tests**: unit (expiry boundaries with a mutable clock), bulk-downgrade test, integration
+  for the expired-tier quota fallback.
 - **Docs**: new `docs/monetization.md`.
 - **Size**: M.
 

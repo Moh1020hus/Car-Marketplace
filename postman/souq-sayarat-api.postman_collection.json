@@ -2738,6 +2738,76 @@
                                                 ],
                                      "url":  "{{baseUrl}}/api/admin/reports/{{reportId}}/resolve"
                                  }
+                 },
+                 {
+                     "name":  "91. Admin Grants Dealer B BASIC Subscription (expect 204)",
+                     "event":  [
+                                   {
+                                       "listen":  "prerequest",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.collectionVariables.set('subscriptionExpiry', new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString());"
+                                                               ]
+                                                  }
+                                   },
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test('no content', () => pm.response.to.have.status(204));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "PUT",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{adminToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"tier\": \"BASIC\",\n  \"expiresAt\": \"{{subscriptionExpiry}}\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/admin/dealers/{{dealerBId}}/subscription"
+                                 }
+                 },
+                 {
+                     "name":  "92. Grant FREE with Expiry (expect 400, FREE never expires)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test('bad request', () => pm.response.to.have.status(400));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "PUT",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{adminToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"tier\": \"FREE\",\n  \"expiresAt\": \"{{subscriptionExpiry}}\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/admin/dealers/{{dealerBId}}/subscription"
+                                 }
                  }
              ]
 }

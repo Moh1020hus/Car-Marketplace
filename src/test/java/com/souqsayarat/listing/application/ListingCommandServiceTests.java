@@ -2,6 +2,7 @@ package com.souqsayarat.listing.application;
 
 import com.souqsayarat.dealer.Dealer;
 import com.souqsayarat.dealer.DealerRepository;
+import com.souqsayarat.dealer.application.SubscriptionService;
 import com.souqsayarat.listing.Listing;
 import com.souqsayarat.listing.ListingRepository;
 import com.souqsayarat.listing.ListingStatus;
@@ -34,7 +35,8 @@ class ListingCommandServiceTests {
         ListingCommandService service = new ListingCommandService(
                 listingRepository,
                 mock(DealerRepository.class),
-                mock(ListingImageService.class)
+                mock(ListingImageService.class),
+                mock(SubscriptionService.class)
         );
 
         service.removeByAdmin(13L);
@@ -61,7 +63,8 @@ class ListingCommandServiceTests {
         ListingCommandService service = new ListingCommandService(
                 listingRepository,
                 dealerRepository,
-                mock(ListingImageService.class)
+                mock(ListingImageService.class),
+                mock(SubscriptionService.class)
         );
 
         assertThatThrownBy(() -> service.create(null, 7L))

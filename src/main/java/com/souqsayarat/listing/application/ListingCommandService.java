@@ -2,6 +2,8 @@ package com.souqsayarat.listing.application;
 
 import com.souqsayarat.dealer.Dealer;
 import com.souqsayarat.dealer.DealerRepository;
+import com.souqsayarat.dealer.SubscriptionTier;
+import com.souqsayarat.dealer.application.SubscriptionService;
 import com.souqsayarat.listing.Listing;
 import com.souqsayarat.listing.ListingRepository;
 import com.souqsayarat.listing.ListingStatus;
@@ -22,19 +24,24 @@ public class ListingCommandService {
     private final ListingRepository listingRepository;
     private final DealerRepository dealerRepository;
     private final ListingImageService listingImageService;
+    private final SubscriptionService subscriptionService;
 
     /**
-     * Creates the listing write service with ownership, persistence, and image-cleanup dependencies.
+     * Creates the listing write service with ownership, persistence, image-cleanup, and
+     * entitlement dependencies.
      *
      * @param listingRepository repository used to persist listing state
      * @param dealerRepository repository used to resolve listing owners
      * @param listingImageService service used to remove listing images safely
+     * @param subscriptionService entitlement authority for listing quotas
      */
     public ListingCommandService(ListingRepository listingRepository, DealerRepository dealerRepository,
-                                 ListingImageService listingImageService) {
+                                 ListingImageService listingImageService,
+                                 SubscriptionService subscriptionService) {
         this.listingRepository = listingRepository;
         this.dealerRepository = dealerRepository;
         this.listingImageService = listingImageService;
+        this.subscriptionService = subscriptionService;
     }
 
     /**
@@ -54,11 +61,12 @@ public class ListingCommandService {
                     "Complete your dealer profile before posting a listing");
         }
 
+        SubscriptionTier effectiveTier = subscriptionService.effectiveTier(dealer);
         long activeCount = listingRepository.countByDealerIdAndStatus(dealer.getId(), ListingStatus.ACTIVE);
-        if (activeCount >= dealer.getSubscriptionTier().maxActiveListings()) {
+        if (activeCount >= effectiveTier.maxActiveListings()) {
             throw new ApplicationException(ErrorType.PAYMENT_REQUIRED,
                     "Active listing limit reached for %s tier (%d). Upgrade subscription to add more."
-                            .formatted(dealer.getSubscriptionTier(), dealer.getSubscriptionTier().maxActiveListings()));
+                            .formatted(effectiveTier, effectiveTier.maxActiveListings()));
         }
 
         Listing listing = new Listing();

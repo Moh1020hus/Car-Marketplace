@@ -62,6 +62,10 @@ public class Dealer {
     @Column(name = "subscription_tier", nullable = false, length = 20)
     private SubscriptionTier subscriptionTier = SubscriptionTier.FREE;
 
+    // Nullable: no expiry for FREE, or an admin-granted indefinite paid tier.
+    @Column(name = "subscription_expires_at")
+    private Instant subscriptionExpiresAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 }

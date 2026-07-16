@@ -31,6 +31,7 @@ account for ordinary marketplace activity.
 | List reports | `GET /api/admin/reports?status=OPEN&page=0&size=20` | `200` report page |
 | Resolve a report | `POST /api/admin/reports/{reportId}/resolve` | `204 No Content` |
 | Dismiss a report | `POST /api/admin/reports/{reportId}/dismiss` | `204 No Content` |
+| Set a subscription | `PUT /api/admin/dealers/{dealerId}/subscription` | `204 No Content` (see `docs/monetization.md`) |
 
 All endpoints require a current bearer token with `ROLE_ADMIN`. A normal dealer
 receives `403 Forbidden`; missing or invalid authentication receives `401 Unauthorized`.
