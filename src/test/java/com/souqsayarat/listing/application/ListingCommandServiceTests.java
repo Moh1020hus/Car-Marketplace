@@ -36,7 +36,8 @@ class ListingCommandServiceTests {
                 listingRepository,
                 mock(DealerRepository.class),
                 mock(ListingImageService.class),
-                mock(SubscriptionService.class)
+                mock(SubscriptionService.class),
+                mock(BoostPolicy.class)
         );
 
         service.removeByAdmin(13L);
@@ -64,7 +65,8 @@ class ListingCommandServiceTests {
                 listingRepository,
                 dealerRepository,
                 mock(ListingImageService.class),
-                mock(SubscriptionService.class)
+                mock(SubscriptionService.class),
+                mock(BoostPolicy.class)
         );
 
         assertThatThrownBy(() -> service.create(null, 7L))

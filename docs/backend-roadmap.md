@@ -226,15 +226,19 @@ first-class and the payment rail pluggable later.
 - **Docs**: new `docs/monetization.md`.
 - **Size**: M.
 
-### 11. Boost credits
+### 11. Boost credits — ✅ shipped 2026-07-16
 
-- **Migration** `V17__boost_credits.sql`: `boost_credits INT NOT NULL DEFAULT 0` on dealers;
-  tier grants (e.g. BASIC +2/month, PREMIUM +10/month) applied by the subscription scheduler.
+- **Migration** `V17__boost_credits.sql`: `boost_credits INT NOT NULL DEFAULT 0` (with a
+  non-negative check) plus `boost_credits_granted_at` on dealers; tier grants (BASIC +2/month,
+  PREMIUM +10/month) applied by the subscription scheduler once per 30-day window.
 - **Application**: `listing.application.BoostPolicy` (pure domain rules: credit available,
-  listing active, not already boosted) consulted by `ListingCommandService.boost`; decrement
-  under the existing `findByIdForUpdate` pessimistic lock. Exhausted credits →
-  `PAYMENT_REQUIRED` (already an `ErrorType`). Admin credit grant endpoint for manual sales.
-- **Tests**: unit (policy matrix), concurrency-safe decrement integration test.
+  listing active, not already boosted — a stale boost flag past its expiry does not block)
+  consulted by `ListingCommandService.boost`; decrement under the existing
+  `findByIdForUpdate` pessimistic lock. Exhausted credits → `PAYMENT_REQUIRED`.
+  `POST /api/admin/dealers/{id}/boost-credits` grants credits after manual sales;
+  `GET /api/dealers/me` exposes `boostCredits` (and `subscriptionExpiresAt`).
+- **Tests**: unit (policy matrix with a mutable clock), lock-protected decrement and
+  exhaustion integration tests, bulk monthly-grant test.
 - **Size**: M.
 
 ---

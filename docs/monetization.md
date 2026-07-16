@@ -7,11 +7,11 @@ and a real payment provider can be added later without redesign.
 
 ## Tiers
 
-| Tier | Active-listing limit |
-| --- | --- |
-| `FREE` | 5 |
-| `BASIC` | 30 |
-| `PREMIUM` | unlimited |
+| Tier | Active-listing limit | Monthly boost credits |
+| --- | --- | --- |
+| `FREE` | 5 | 0 |
+| `BASIC` | 30 | 2 |
+| `PREMIUM` | unlimited | 10 |
 
 Tiers are defined in `SubscriptionTier`; limits are enforced at listing creation.
 
@@ -48,6 +48,26 @@ Tiers are defined in `SubscriptionTier`; limits are enforced at listing creation
 
 Denominate prices in USD and accept SYP at the day's rate; the backend stores no
 prices for subscriptions — pricing is an operator decision communicated in the app.
+
+## Boost credits
+
+Boosting a listing (`POST /api/listings/{id}/boost`, seven days of priority placement)
+now consumes one credit from the owner's balance (`dealers.boost_credits`, V17).
+
+- **Rules** (`listing.application.BoostPolicy`): the listing must be active, must not
+  already carry an unexpired boost (`409 Conflict`), and the owner needs at least one
+  credit — otherwise `402 Payment Required`. The decrement runs under the same
+  pessimistic dealer-row lock as the listing quota, so a final credit can never be
+  spent twice.
+- **Monthly grants**: the subscription scheduler applies each paid tier's grant once
+  per 30-day window to unexpired dealers (`boost_credits_granted_at` prevents
+  double-granting; check interval `dealer.subscription.boost-grant-check-interval-ms`,
+  default 1 h). Credits already granted survive a later downgrade — dealers keep what
+  they were given.
+- **Manual sales**: `POST /api/admin/dealers/{dealerId}/boost-credits` with
+  `{"credits": N}` (1–1000) adds credits after an out-of-band payment, mirroring the
+  subscription flow.
+- The dealer's balance is visible in `GET /api/dealers/me` as `boostCredits`.
 
 ## Future payment provider
 

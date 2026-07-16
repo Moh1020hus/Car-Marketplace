@@ -25,23 +25,27 @@ public class ListingCommandService {
     private final DealerRepository dealerRepository;
     private final ListingImageService listingImageService;
     private final SubscriptionService subscriptionService;
+    private final BoostPolicy boostPolicy;
 
     /**
-     * Creates the listing write service with ownership, persistence, image-cleanup, and
-     * entitlement dependencies.
+     * Creates the listing write service with ownership, persistence, image-cleanup,
+     * entitlement, and boost-policy dependencies.
      *
      * @param listingRepository repository used to persist listing state
      * @param dealerRepository repository used to resolve listing owners
      * @param listingImageService service used to remove listing images safely
      * @param subscriptionService entitlement authority for listing quotas
+     * @param boostPolicy domain rules deciding whether a boost is allowed
      */
     public ListingCommandService(ListingRepository listingRepository, DealerRepository dealerRepository,
                                  ListingImageService listingImageService,
-                                 SubscriptionService subscriptionService) {
+                                 SubscriptionService subscriptionService,
+                                 BoostPolicy boostPolicy) {
         this.listingRepository = listingRepository;
         this.dealerRepository = dealerRepository;
         this.listingImageService = listingImageService;
         this.subscriptionService = subscriptionService;
+        this.boostPolicy = boostPolicy;
     }
 
     /**
@@ -107,7 +111,8 @@ public class ListingCommandService {
     }
 
     /**
-     * Boosts an active owned listing for the configured seven-day duration.
+     * Boosts an active owned listing for the configured seven-day duration, consuming
+     * one boost credit under a pessimistic dealer-row lock.
      *
      * @param id listing identifier
      * @param dealerId authenticated owner identifier
@@ -116,7 +121,10 @@ public class ListingCommandService {
     @Transactional
     public ListingResponse boost(Long id, Long dealerId) {
         Listing listing = requireOwnedListing(id, dealerId);
-        requireActive(listing, "boost");
+        Dealer dealer = dealerRepository.findByIdForUpdate(dealerId)
+                .orElseThrow(() -> new ApplicationException(ErrorType.NOT_FOUND, "Dealer not found"));
+        boostPolicy.ensureBoostable(dealer, listing);
+        dealer.setBoostCredits(dealer.getBoostCredits() - 1);
         listing.setBoosted(true);
         listing.setBoostedUntil(Instant.now().plus(BOOST_DURATION));
         return ListingResponse.from(listing);

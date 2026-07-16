@@ -66,6 +66,13 @@ public class Dealer {
     @Column(name = "subscription_expires_at")
     private Instant subscriptionExpiresAt;
 
+    @Column(name = "boost_credits", nullable = false)
+    private int boostCredits;
+
+    // Set by the monthly tier grant; prevents double-granting within one window.
+    @Column(name = "boost_credits_granted_at")
+    private Instant boostCreditsGrantedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 }

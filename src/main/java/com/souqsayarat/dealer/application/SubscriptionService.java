@@ -73,4 +73,20 @@ public class SubscriptionService {
         dealer.setSubscriptionTier(tier);
         dealer.setSubscriptionExpiresAt(tier == SubscriptionTier.FREE ? null : expiresAt);
     }
+
+    /**
+     * Adds boost credits to a dealer after an administrator confirms a manual credit sale.
+     *
+     * @param dealerId dealer receiving the credits
+     * @param credits positive number of credits to add
+     */
+    @Transactional
+    public void grantBoostCredits(Long dealerId, int credits) {
+        if (credits < 1) {
+            throw new ApplicationException(ErrorType.BAD_REQUEST, "Credit grant must be at least one");
+        }
+        Dealer dealer = dealerRepository.findByIdForUpdate(dealerId)
+                .orElseThrow(() -> new ApplicationException(ErrorType.NOT_FOUND, "Dealer not found"));
+        dealer.setBoostCredits(dealer.getBoostCredits() + credits);
+    }
 }

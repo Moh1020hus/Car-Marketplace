@@ -72,4 +72,20 @@ public class AdminDealerController {
         subscriptionService.updateSubscription(dealerId, request.tier(), request.expiresAt());
         return ResponseEntity.noContent().build();
     }
+
+    /**
+     * Adds boost credits to a dealer after a manually confirmed credit sale.
+     *
+     * @param dealerId positive dealer identifier
+     * @param request validated positive credit amount
+     * @return empty HTTP 204 response
+     */
+    @PostMapping("/{dealerId}/boost-credits")
+    public ResponseEntity<Void> grantBoostCredits(
+            @PathVariable @Positive Long dealerId,
+            @Valid @RequestBody GrantBoostCreditsRequest request
+    ) {
+        subscriptionService.grantBoostCredits(dealerId, request.credits());
+        return ResponseEntity.noContent().build();
+    }
 }
