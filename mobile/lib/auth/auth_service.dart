@@ -77,6 +77,40 @@ class AuthService {
     await _signOutGoogle();
   }
 
+  /// Permanently deletes the authenticated account after fresh re-authentication.
+  ///
+  /// Local accounts pass their [password]; Google-only accounts pass null and a
+  /// fresh Google ID token is obtained here to prove ownership.
+  Future<void> deleteAccount({String? password}) async {
+    String? googleIdToken;
+    if (password == null) {
+      final account = await _googleSignIn.signIn();
+      if (account == null) {
+        throw StateError('تم إلغاء تأكيد Google.');
+      }
+      final authentication = await account.authentication;
+      googleIdToken = authentication.idToken;
+      if (googleIdToken == null || googleIdToken.isEmpty) {
+        throw StateError('لم تُرجع Google رمز تأكيد الهوية.');
+      }
+    }
+
+    await ApiClient.instance.delete(
+      '/api/dealers/me',
+      body: {
+        if (password != null) 'password': password,
+        if (googleIdToken != null) 'googleIdToken': googleIdToken,
+      },
+      // A wrong-password 401 is a re-auth failure, not an expired session;
+      // keep the user signed in so they can retry.
+      clearTokenOnUnauthorized: false,
+    );
+
+    await ApiClient.instance.clearToken();
+    _setCurrentDealer(null);
+    await _signOutGoogle();
+  }
+
   Future<Dealer?> refreshProfile() async {
     if (!await ApiClient.instance.isLoggedIn) {
       _setCurrentDealer(null);

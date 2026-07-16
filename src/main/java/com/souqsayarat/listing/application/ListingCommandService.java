@@ -128,6 +128,23 @@ public class ListingCommandService {
     }
 
     /**
+     * Deletes every listing of a dealer with image records and deferred storage cleanup.
+     *
+     * <p>Used by account deletion; database cascades then remove dependent rows such as
+     * saved listings and conversations about the deleted listings.</p>
+     *
+     * @param dealerId owner dealer identifier
+     */
+    @Transactional
+    public void deleteAllForDealer(Long dealerId) {
+        for (Listing listing : listingRepository.findAllByDealerId(dealerId)) {
+            List<String> imageKeys = listingImageService.removeImageRecords(listing.getId());
+            listingRepository.delete(listing);
+            listingImageService.deleteFromStorageAfterCommit(imageKeys);
+        }
+    }
+
+    /**
      * Resolves a listing and verifies that it belongs to the authenticated dealer.
      *
      * @param id listing identifier

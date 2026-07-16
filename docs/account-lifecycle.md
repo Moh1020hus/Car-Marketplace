@@ -108,9 +108,32 @@ Sessions are revoked in bulk (`revokeAll`) on password reset and password change
 Flutter client stores both tokens in secure storage, transparently refreshes once on a 401
 and retries the request, and calls logout before clearing local state.
 
+## Account deletion (roadmap feature 5)
+
+`DELETE /api/dealers/me` (authenticated) permanently removes the account after **fresh
+re-authentication** in the body:
+
+- Local accounts send `{ "password" }`; a wrong or missing password returns 401 and deletes
+  nothing.
+- Google-only accounts send `{ "googleIdToken" }` — a fresh Google ID token whose subject
+  must match the account's stored Google link.
+
+On success (204) the dealer's listings are removed first (with after-commit deletion of their
+stored images), then the dealer row is deleted. Dependent rows follow through database
+`ON DELETE CASCADE`: saved listings, conversations where the dealer is buyer or seller and
+their messages, search history, verification/reset codes, and refresh tokens (migrations V4,
+V5, V7, V10, V12, and V13 for the dealer-scoped foreign keys). The service flushes and clears
+the persistence context before deleting so no stale in-session reference to the dealer fails
+the cascade.
+
+Conversations the dealer participated in are deleted with the account — a deliberate product
+choice; the counterpart loses that thread. The private profile response now includes
+`hasPassword` so the client knows which re-authentication to request. The Flutter account tab
+exposes deletion behind a confirmation dialog (Google Play requires an in-app deletion path).
+
 ### Follow-ups scheduled on the roadmap
 
-- Account deletion (feature 5) will also revoke all refresh tokens.
+- Feature 6 adds per-account login throttling.
 
 ## Change password and first password (roadmap feature 3)
 

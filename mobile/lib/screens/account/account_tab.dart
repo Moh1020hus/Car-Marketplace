@@ -85,6 +85,28 @@ class _AccountTabState extends State<AccountTab> {
     }
   }
 
+  Future<void> _deleteAccount(Dealer dealer) async {
+    // Local accounts return their password; Google accounts return '' as a confirm
+    // sentinel and re-authenticate with Google inside AuthService.deleteAccount.
+    final result = await showDialog<String>(
+      context: context,
+      builder: (_) => _DeleteAccountDialog(hasPassword: dealer.hasPassword),
+    );
+    if (result == null) return;
+
+    try {
+      await AuthService.instance.deleteAccount(
+        password: dealer.hasPassword ? result : null,
+      );
+      // The session is cleared inside deleteAccount; the tab rebuilds logged-out.
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(localizedApiError(error))),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -291,6 +313,17 @@ class _AccountTabState extends State<AccountTab> {
                         trailing: const Icon(Icons.chevron_left_rounded),
                         onTap: _changePassword,
                       ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(
+                          Icons.delete_forever_rounded,
+                          color: Colors.redAccent,
+                        ),
+                        title: const Text('حذف الحساب'),
+                        subtitle: const Text('حذف حسابك وكل بياناتك نهائياً'),
+                        trailing: const Icon(Icons.chevron_left_rounded),
+                        onTap: () => _deleteAccount(dealer),
+                      ),
                     ],
                   ),
                 ),
@@ -305,6 +338,86 @@ class _AccountTabState extends State<AccountTab> {
           );
         },
       ),
+    );
+  }
+}
+
+/// Confirms permanent account deletion, collecting a password for local accounts.
+///
+/// Pops `null` on cancel. On confirm it pops the entered password for local
+/// accounts, or an empty string for Google accounts (which re-authenticate with
+/// Google after the dialog closes).
+class _DeleteAccountDialog extends StatefulWidget {
+  const _DeleteAccountDialog({required this.hasPassword});
+
+  final bool hasPassword;
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  void _confirm() {
+    if (widget.hasPassword && !_formKey.currentState!.validate()) return;
+    Navigator.of(context).pop(
+      widget.hasPassword ? _passwordController.text : '',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('حذف الحساب نهائياً'),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'سيتم حذف حسابك وإعلاناتك ومحادثاتك وسياراتك المفضلة نهائياً. '
+              'لا يمكن التراجع عن هذا الإجراء.',
+            ),
+            if (widget.hasPassword) ...[
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _passwordController,
+                obscureText: true,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'كلمة المرور للتأكيد',
+                ),
+                validator: (value) => (value == null || value.isEmpty)
+                    ? 'أدخل كلمة المرور لتأكيد الحذف'
+                    : null,
+              ),
+            ] else ...[
+              const SizedBox(height: 12),
+              const Text('سيُطلب منك تأكيد هويتك عبر Google.'),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+          onPressed: _confirm,
+          child: const Text('حذف نهائياً'),
+        ),
+      ],
     );
   }
 }

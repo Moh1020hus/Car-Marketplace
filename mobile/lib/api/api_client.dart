@@ -185,10 +185,21 @@ class ApiClient {
     );
   }
 
-  Future<dynamic> delete(String path) {
-    return _send(() async => _httpClient
-        .delete(_uri(path), headers: await _headers())
-        .timeout(_requestTimeout));
+  Future<dynamic> delete(
+    String path, {
+    Object? body,
+    bool clearTokenOnUnauthorized = true,
+  }) {
+    return _send(
+      () async => _httpClient
+          .delete(
+            _uri(path),
+            headers: await _headers(json: body != null),
+            body: body == null ? null : jsonEncode(body),
+          )
+          .timeout(_requestTimeout),
+      clearTokenOnUnauthorized: clearTokenOnUnauthorized,
+    );
   }
 
   /// Executes a request and retries it once after a successful token refresh.

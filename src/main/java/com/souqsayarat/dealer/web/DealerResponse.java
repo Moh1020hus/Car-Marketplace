@@ -13,10 +13,14 @@ public record DealerResponse(
         String city,
         SubscriptionTier subscriptionTier,
         boolean emailVerified,
+        boolean hasPassword,
         Instant createdAt
 ) {
     /**
-     * Maps a dealer entity to the public HTTP response representation.
+     * Maps a dealer entity to the private HTTP response representation.
+     *
+     * <p>{@code hasPassword} lets the client choose password versus Google re-authentication
+     * (for example when deleting the account) without exposing the stored hash.</p>
      *
      * @param dealer dealer entity
      * @return serialized dealer response
@@ -30,6 +34,7 @@ public record DealerResponse(
                 dealer.getCity(),
                 dealer.getSubscriptionTier(),
                 dealer.isEmailVerified(),
+                dealer.getPasswordHash() != null,
                 dealer.getCreatedAt()
         );
     }

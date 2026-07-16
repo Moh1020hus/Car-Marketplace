@@ -7,6 +7,7 @@ class Dealer {
   final String subscriptionTier;
   final DateTime createdAt;
   final bool emailVerified;
+  final bool hasPassword;
 
   Dealer({
     required this.id,
@@ -16,6 +17,7 @@ class Dealer {
     required this.city,
     required this.subscriptionTier,
     required this.emailVerified,
+    required this.hasPassword,
     required this.createdAt,
   });
 
@@ -28,6 +30,8 @@ class Dealer {
       city: json['city'] as String?,
       subscriptionTier: json['subscriptionTier'] as String,
       emailVerified: json['emailVerified'] as bool? ?? false,
+      // Google-only accounts report false and re-authenticate with Google to delete.
+      hasPassword: json['hasPassword'] as bool? ?? true,
       createdAt: DateTime.parse(json['createdAt'] as String),
     );
   }

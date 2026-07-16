@@ -10,9 +10,18 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface ListingRepository extends JpaRepository<Listing, Long>, JpaSpecificationExecutor<Listing> {
+
+    /**
+     * Loads every listing owned by a dealer regardless of status, e.g. for account deletion.
+     *
+     * @param dealerId owner dealer identifier
+     * @return all listings of the dealer
+     */
+    List<Listing> findAllByDealerId(Long dealerId);
 
     /**
      * Locks one listing while enforcing image-count and ownership-sensitive mutations.

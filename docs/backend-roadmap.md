@@ -114,7 +114,7 @@ rotating, revocable refresh tokens.
 - **Docs**: `docs/account-lifecycle.md` token section, `docs/PRODUCTION.md` secret notes.
 - **Size**: L. Highest-risk change in phase 1; do not batch with anything else.
 
-### 5. Account deletion (Play Store requirement)
+### 5. Account deletion (Play Store requirement) — ✅ shipped 2026-07-16
 
 - **Service** `dealer.application.AccountDeletionService` orchestrating, via existing
   application services (never other features' repositories): listing removal with storage

@@ -2398,6 +2398,98 @@
                                               },
                                      "url":  "{{baseUrl}}/api/auth/refresh"
                                  }
+                 },
+                 {
+                     "name":  "79. Login Dealer A again (fresh session for deletion)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set('dealerAToken', body.token);",
+                                                                   "pm.collectionVariables.set('dealerARefreshToken', body.refreshToken);",
+                                                                   "pm.test('ok', () => pm.response.to.have.status(200));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"email\": \"{{dealerAEmail}}\",\n  \"password\": \"postman-rotated-1\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/auth/login"
+                                 }
+                 },
+                 {
+                     "name":  "80. Delete Account with wrong password (expect 401)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test('unauthorized', () => pm.response.to.have.status(401));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "DELETE",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerAToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"password\": \"not-the-password\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/dealers/me"
+                                 }
+                 },
+                 {
+                     "name":  "81. Delete Account (expect 204, cascades all data)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test('no content', () => pm.response.to.have.status(204));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "DELETE",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerAToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"password\": \"postman-rotated-1\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/dealers/me"
+                                 }
                  }
              ]
 }
