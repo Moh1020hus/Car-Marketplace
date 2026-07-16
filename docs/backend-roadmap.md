@@ -80,7 +80,7 @@ Built first, alone, so the flows that depend on it stay small.
 - **Docs**: `docs/account-lifecycle.md` started (flows + sequence of states).
 - **Size**: M.
 
-### 3. Change password and set password (Google accounts)
+### 3. Change password and set password (Google accounts) — ✅ shipped 2026-07-16
 
 - **Service**: extend `DealerService`? No — new `dealer.application.PasswordChangeService`
   (SRP; `DealerService` stays registration/profile only). Rules:

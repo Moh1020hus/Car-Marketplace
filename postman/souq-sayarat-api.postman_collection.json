@@ -1944,6 +1944,124 @@
                                               },
                                      "url":  "{{baseUrl}}/api/auth/password/reset"
                                  }
+                 },
+                 {
+                     "name":  "72. Change Password without auth (expect 401)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test('unauthorized', () => pm.response.to.have.status(401));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "PUT",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"currentPassword\": \"password123\",\n  \"newPassword\": \"postman-rotated-1\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/dealers/me/password"
+                                 }
+                 },
+                 {
+                     "name":  "73. Change Password with wrong current (Dealer A, expect 401)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test('unauthorized', () => pm.response.to.have.status(401));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "PUT",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerAToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"currentPassword\": \"not-the-password\",\n  \"newPassword\": \"postman-rotated-1\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/dealers/me/password"
+                                 }
+                 },
+                 {
+                     "name":  "74. Change Password (Dealer A, expect 204)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test('no content', () => pm.response.to.have.status(204));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "PUT",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerAToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"currentPassword\": \"password123\",\n  \"newPassword\": \"postman-rotated-1\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/dealers/me/password"
+                                 }
+                 },
+                 {
+                     "name":  "75. Login Dealer A with rotated password (expect 200)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set('dealerAToken', body.token);",
+                                                                   "pm.test('ok', () => pm.response.to.have.status(200));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"email\": \"{{dealerAEmail}}\",\n  \"password\": \"postman-rotated-1\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/auth/login"
+                                 }
                  }
              ]
 }

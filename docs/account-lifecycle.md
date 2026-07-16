@@ -45,5 +45,22 @@ if desired.
 ### Follow-ups scheduled on the roadmap
 
 - Feature 4 (refresh tokens) will revoke all active refresh tokens when a reset succeeds.
-- Feature 3 gives Google-only accounts a way to set a first password; until then they cannot
-  use this flow (they sign in with Google).
+
+## Change password and first password (roadmap feature 3)
+
+`PUT /api/dealers/me/password` (authenticated) with
+`{ "currentPassword", "newPassword" }` answers **204 No Content** on success.
+
+- **Local accounts** must present their correct current password; a wrong or missing value
+  answers **401** `"Current password is incorrect"` and leaves the stored hash untouched.
+- **Google-created accounts** (no local password yet) omit `currentPassword` and set their
+  first password directly. This is the deliberate fallback sign-in for the Syrian market:
+  once set, the account can use `POST /api/auth/login` even when Google is unreachable —
+  and from then on it behaves like a local account (current password required, reset flow
+  available).
+- The new password uses the same 8–72 character bounds as registration.
+- Feature 4 will revoke refresh tokens on every successful change.
+
+Handled by `dealer.application.PasswordChangeService` (kept separate from `DealerService`
+so registration/profile and credential concerns stay single-purpose) through the shared
+`PasswordHasher` port.
