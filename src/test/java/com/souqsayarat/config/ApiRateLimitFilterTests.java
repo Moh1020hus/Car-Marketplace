@@ -37,6 +37,19 @@ class ApiRateLimitFilterTests {
     }
 
     /**
+     * Verifies that password-reset endpoints share the strict authentication budget.
+     *
+     * @throws Exception when servlet filter execution fails
+     */
+    @Test
+    void metersPasswordResetEndpointsUnderAuthenticationBudget() throws Exception {
+        ApiRateLimitFilter filter = filterWithAuthenticationLimit(1);
+
+        assertThat(invoke(filter, "POST", "/api/auth/password/forgot", "192.0.2.20").getStatus()).isEqualTo(200);
+        assertThat(invoke(filter, "POST", "/api/auth/password/reset", "192.0.2.20").getStatus()).isEqualTo(429);
+    }
+
+    /**
      * Verifies that counters are isolated by remote address and read requests remain unmetered.
      *
      * @throws Exception when servlet filter execution fails

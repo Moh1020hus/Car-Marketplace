@@ -1,1496 +1,1949 @@
-{
-  "info": {
-    "name": "souq-sayarat API",
-    "description": "Dealer + listing walkthrough for the souq-sayarat car marketplace. Run requests top to bottom — each one saves IDs/tokens into collection variables that later requests use automatically. Covers registration, login, ownership checks, the FREE-tier listing quota (the monetization gate), saving/favoriting listings, editing a published listing (including the sold-listing edit lock), boosting a listing (with the sold-listing boost lock), deleting a listing, and in-app buyer/dealer messaging (conversation reuse, unread counts, read receipts, participant-only access). Image upload is not covered here since multipart file upload isn't portable across machines — see conversation/README for manual curl steps.",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
-  },
-  "variable": [
-    { "key": "baseUrl", "value": "http://localhost:8080" },
-    { "key": "dealerAId", "value": "" },
-    { "key": "dealerAEmail", "value": "" },
-    { "key": "dealerAToken", "value": "" },
-    { "key": "dealerBId", "value": "" },
-    { "key": "dealerBToken", "value": "" },
-    { "key": "listingId", "value": "" },
-    { "key": "editDealerToken", "value": "" },
-    { "key": "editListingId", "value": "" },
-    { "key": "boostDealerToken", "value": "" },
-    { "key": "boostListingId", "value": "" },
-    { "key": "deleteDealerToken", "value": "" },
-    { "key": "deleteListingId", "value": "" },
-    { "key": "msgSellerToken", "value": "" },
-    { "key": "msgBuyerToken", "value": "" },
-    { "key": "msgOtherToken", "value": "" },
-    { "key": "msgListingId", "value": "" },
-    { "key": "conversationId", "value": "" }
-  ],
-  "item": [
-    {
-      "name": "1. Health Check",
-      "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/actuator/health"
-      }
-    },
-    {
-      "name": "2. Register Dealer A (FREE tier)",
-      "event": [
-        {
-          "listen": "prerequest",
-          "script": {
-            "exec": [
-              "pm.collectionVariables.set('dealerAEmail', `dealerA.${Date.now()}@example.com`);"
-            ]
-          }
-        },
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.collectionVariables.set('dealerAId', body.dealer.id);",
-              "pm.collectionVariables.set('dealerAToken', body.token);",
-              "pm.test('created', () => pm.response.to.have.status(201));",
-              "pm.test('tier is FREE', () => pm.expect(body.dealer.subscriptionTier).to.eql('FREE'));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Damascus Auto\",\n  \"email\": \"{{dealerAEmail}}\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Damascus\"\n}"
-        },
-        "url": "{{baseUrl}}/api/dealers"
-      }
-    },
-    {
-      "name": "3. Register Dealer A Again (expect 409 duplicate email)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('conflict', () => pm.response.to.have.status(409));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Damascus Auto\",\n  \"email\": \"{{dealerAEmail}}\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Damascus\"\n}"
-        },
-        "url": "{{baseUrl}}/api/dealers"
-      }
-    },
-    {
-      "name": "4. Register Dealer B",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.collectionVariables.set('dealerBId', body.dealer.id);",
-              "pm.collectionVariables.set('dealerBToken', body.token);",
-              "pm.test('created', () => pm.response.to.have.status(201));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Aleppo Motors\",\n  \"email\": \"dealerB.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Aleppo\"\n}"
-        },
-        "url": "{{baseUrl}}/api/dealers"
-      }
-    },
-    {
-      "name": "5. Login Dealer A (wrong password, expect 401)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('unauthorized', () => pm.response.to.have.status(401));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"email\": \"{{dealerAEmail}}\",\n  \"password\": \"wrong-password\"\n}"
-        },
-        "url": "{{baseUrl}}/api/auth/login"
-      }
-    },
-    {
-      "name": "6. Login Dealer A (correct password, refreshes token)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.collectionVariables.set('dealerAToken', body.token);",
-              "pm.test('ok', () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"email\": \"{{dealerAEmail}}\",\n  \"password\": \"correct-horse\"\n}"
-        },
-        "url": "{{baseUrl}}/api/auth/login"
-      }
-    },
-    {
-      "name": "7. Create Listing without auth (expect 401)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('unauthorized', () => pm.response.to.have.status(401));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"make\": \"Toyota\",\n  \"model\": \"Corolla\",\n  \"year\": 2018,\n  \"priceUsd\": 12000,\n  \"mileageKm\": 60000,\n  \"city\": \"Damascus\",\n  \"description\": \"Well maintained\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings"
-      }
-    },
-    {
-      "name": "8. Create Listing (Dealer A)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.collectionVariables.set('listingId', body.id);",
-              "pm.test('created, status=ACTIVE', () => {",
-              "  pm.response.to.have.status(201);",
-              "  pm.expect(body.status).to.eql('ACTIVE');",
-              "  pm.expect(body.dealerId).to.eql(pm.collectionVariables.get('dealerAId'));",
-              "});"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{dealerAToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"make\": \"Toyota\",\n  \"model\": \"Corolla\",\n  \"year\": 2018,\n  \"priceUsd\": 12000,\n  \"mileageKm\": 60000,\n  \"city\": \"Damascus\",\n  \"description\": \"Well maintained\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings"
-      }
-    },
-    {
-      "name": "9. Search Listings (public, filter by make)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.test('ok, contains our listing', () => {",
-              "  pm.response.to.have.status(200);",
-              "  pm.expect(body.content.some(l => l.id === pm.collectionVariables.get('listingId'))).to.be.true;",
-              "});"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/api/listings?make=Toyota&city=Damascus"
-      }
-    },
-    {
-      "name": "10. Get Listing by ID (public)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('ok', () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/api/listings/{{listingId}}"
-      }
-    },
-    {
-      "name": "11. Mark Sold as Dealer B (expect 403, not their listing)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('forbidden', () => pm.response.to.have.status(403));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Authorization", "value": "Bearer {{dealerBToken}}" }],
-        "url": "{{baseUrl}}/api/listings/{{listingId}}/mark-sold"
-      }
-    },
-    {
-      "name": "12. Mark Sold as Dealer A (expect 200, status=SOLD)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.test('status=SOLD', () => {",
-              "  pm.response.to.have.status(200);",
-              "  pm.expect(body.status).to.eql('SOLD');",
-              "});"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Authorization", "value": "Bearer {{dealerAToken}}" }],
-        "url": "{{baseUrl}}/api/listings/{{listingId}}/mark-sold"
-      }
-    },
-    {
-      "name": "13. Create Active Listing #1/5 (Dealer A)",
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{dealerAToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"make\": \"Kia\",\n  \"model\": \"Sportage\",\n  \"year\": 2019,\n  \"priceUsd\": 15000,\n  \"mileageKm\": 40000,\n  \"city\": \"Damascus\",\n  \"description\": \"Quota filler 1\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings"
-      }
-    },
-    {
-      "name": "14. Create Active Listing #2/5 (Dealer A)",
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{dealerAToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"make\": \"Kia\",\n  \"model\": \"Sportage\",\n  \"year\": 2019,\n  \"priceUsd\": 15000,\n  \"mileageKm\": 40000,\n  \"city\": \"Damascus\",\n  \"description\": \"Quota filler 2\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings"
-      }
-    },
-    {
-      "name": "15. Create Active Listing #3/5 (Dealer A)",
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{dealerAToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"make\": \"Kia\",\n  \"model\": \"Sportage\",\n  \"year\": 2019,\n  \"priceUsd\": 15000,\n  \"mileageKm\": 40000,\n  \"city\": \"Damascus\",\n  \"description\": \"Quota filler 3\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings"
-      }
-    },
-    {
-      "name": "16. Create Active Listing #4/5 (Dealer A)",
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{dealerAToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"make\": \"Kia\",\n  \"model\": \"Sportage\",\n  \"year\": 2019,\n  \"priceUsd\": 15000,\n  \"mileageKm\": 40000,\n  \"city\": \"Damascus\",\n  \"description\": \"Quota filler 4\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings"
-      }
-    },
-    {
-      "name": "17. Create Active Listing #5/5 (Dealer A, hits FREE cap)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('created', () => pm.response.to.have.status(201));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{dealerAToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"make\": \"Kia\",\n  \"model\": \"Sportage\",\n  \"year\": 2019,\n  \"priceUsd\": 15000,\n  \"mileageKm\": 40000,\n  \"city\": \"Damascus\",\n  \"description\": \"Quota filler 5\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings"
-      }
-    },
-    {
-      "name": "18. Create 6th Listing (expect 402 quota exceeded)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('payment required, upsell to paid tier', () => pm.response.to.have.status(402));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{dealerAToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"make\": \"Kia\",\n  \"model\": \"Sportage\",\n  \"year\": 2019,\n  \"priceUsd\": 15000,\n  \"mileageKm\": 40000,\n  \"city\": \"Damascus\",\n  \"description\": \"Should be rejected\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings"
-      }
-    },
-    {
-      "name": "19. Get Nonexistent Listing (expect 404)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('not found', () => pm.response.to.have.status(404));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/api/listings/999999999"
-      }
-    },
-    {
-      "name": "20. Save Listing without auth (expect 401)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('unauthorized', () => pm.response.to.have.status(401));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "url": "{{baseUrl}}/api/saved-listings/{{listingId}}"
-      }
-    },
-    {
-      "name": "21. Save Listing as Dealer A",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('saved', () => pm.response.to.have.status(204));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Authorization", "value": "Bearer {{dealerAToken}}" }],
-        "url": "{{baseUrl}}/api/saved-listings/{{listingId}}"
-      }
-    },
-    {
-      "name": "22. Save Same Listing Again (idempotent, expect 204)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('still 204, no duplicate error', () => pm.response.to.have.status(204));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Authorization", "value": "Bearer {{dealerAToken}}" }],
-        "url": "{{baseUrl}}/api/saved-listings/{{listingId}}"
-      }
-    },
-    {
-      "name": "23. List Saved Listings (expect exactly 1, not 2, despite saving twice)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.test('ok', () => pm.response.to.have.status(200));",
-              "pm.test('exactly one saved listing', () => pm.expect(body.totalElements).to.eql(1));",
-              "pm.test('it is the saved listing', () => pm.expect(body.content[0].listing.id).to.eql(pm.collectionVariables.get('listingId')));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [{ "key": "Authorization", "value": "Bearer {{dealerAToken}}" }],
-        "url": "{{baseUrl}}/api/saved-listings"
-      }
-    },
-    {
-      "name": "24. Unsave Listing as Dealer A",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('unsaved', () => pm.response.to.have.status(204));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "DELETE",
-        "header": [{ "key": "Authorization", "value": "Bearer {{dealerAToken}}" }],
-        "url": "{{baseUrl}}/api/saved-listings/{{listingId}}"
-      }
-    },
-    {
-      "name": "25. List Saved Listings After Unsave (expect empty)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.test('empty', () => pm.expect(body.totalElements).to.eql(0));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [{ "key": "Authorization", "value": "Bearer {{dealerAToken}}" }],
-        "url": "{{baseUrl}}/api/saved-listings"
-      }
-    },
-    {
-      "name": "26. Save Nonexistent Listing (expect 404)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('not found', () => pm.response.to.have.status(404));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Authorization", "value": "Bearer {{dealerAToken}}" }],
-        "url": "{{baseUrl}}/api/saved-listings/999999999"
-      }
-    },
-    {
-      "name": "27. Register Edit-Test Dealer",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.collectionVariables.set('editDealerToken', body.token);",
-              "pm.test('created', () => pm.response.to.have.status(201));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Homs Edit Test\",\n  \"email\": \"editDealer.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Homs\"\n}"
-        },
-        "url": "{{baseUrl}}/api/dealers"
-      }
-    },
-    {
-      "name": "28. Create Listing for Edit Tests (Edit-Test Dealer)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.collectionVariables.set('editListingId', body.id);",
-              "pm.test('created', () => pm.response.to.have.status(201));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{editDealerToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"make\": \"Toyota\",\n  \"model\": \"Corolla\",\n  \"year\": 2018,\n  \"priceUsd\": 9000,\n  \"mileageKm\": 80000,\n  \"city\": \"Homs\",\n  \"description\": \"typo verzion\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings"
-      }
-    },
-    {
-      "name": "29. Edit Listing without auth (expect 401)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('unauthorized', () => pm.response.to.have.status(401));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "PUT",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"make\": \"Toyota\",\n  \"model\": \"Corolla\",\n  \"year\": 2018,\n  \"priceUsd\": 1,\n  \"mileageKm\": 80000,\n  \"city\": \"Homs\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings/{{editListingId}}"
-      }
-    },
-    {
-      "name": "30. Edit Listing as Dealer B (expect 403, not their listing)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('forbidden', () => pm.response.to.have.status(403));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "PUT",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{dealerBToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"make\": \"Toyota\",\n  \"model\": \"Corolla\",\n  \"year\": 2018,\n  \"priceUsd\": 1,\n  \"mileageKm\": 80000,\n  \"city\": \"Homs\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings/{{editListingId}}"
-      }
-    },
-    {
-      "name": "31. Edit Listing as Edit-Test Dealer (expect 200, fields updated)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.test('ok', () => pm.response.to.have.status(200));",
-              "pm.test('price updated', () => pm.expect(body.priceUsd).to.eql(8500));",
-              "pm.test('description updated', () => pm.expect(body.description).to.eql('fixed description'));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "PUT",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{editDealerToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"make\": \"Toyota\",\n  \"model\": \"Corolla\",\n  \"year\": 2018,\n  \"priceUsd\": 8500,\n  \"mileageKm\": 80000,\n  \"city\": \"Homs\",\n  \"description\": \"fixed description\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings/{{editListingId}}"
-      }
-    },
-    {
-      "name": "32. Edit Nonexistent Listing (expect 404)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('not found', () => pm.response.to.have.status(404));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "PUT",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{editDealerToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"make\": \"Toyota\",\n  \"model\": \"Corolla\",\n  \"year\": 2018,\n  \"priceUsd\": 8500,\n  \"mileageKm\": 80000,\n  \"city\": \"Homs\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings/999999999"
-      }
-    },
-    {
-      "name": "33. Edit Listing with missing required field (expect 400)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('bad request', () => pm.response.to.have.status(400));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "PUT",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{editDealerToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"make\": \"Toyota\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings/{{editListingId}}"
-      }
-    },
-    {
-      "name": "34. Mark Edit-Test Listing Sold (Edit-Test Dealer)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('status=SOLD', () => pm.expect(pm.response.json().status).to.eql('SOLD'));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Authorization", "value": "Bearer {{editDealerToken}}" }],
-        "url": "{{baseUrl}}/api/listings/{{editListingId}}/mark-sold"
-      }
-    },
-    {
-      "name": "35. Edit Sold Listing (expect 409)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('conflict', () => pm.response.to.have.status(409));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "PUT",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{editDealerToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"make\": \"Toyota\",\n  \"model\": \"Corolla\",\n  \"year\": 2018,\n  \"priceUsd\": 8500,\n  \"mileageKm\": 80000,\n  \"city\": \"Homs\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings/{{editListingId}}"
-      }
-    },
-    {
-      "name": "36. Register Boost-Test Dealer",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.collectionVariables.set('boostDealerToken', body.token);",
-              "pm.test('created', () => pm.response.to.have.status(201));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Aleppo Boost Test\",\n  \"email\": \"boostDealer.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Aleppo\"\n}"
-        },
-        "url": "{{baseUrl}}/api/dealers"
-      }
-    },
-    {
-      "name": "37. Create Listing for Boost Tests",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.collectionVariables.set('boostListingId', body.id);",
-              "pm.test('created, not boosted yet', () => {",
-              "  pm.response.to.have.status(201);",
-              "  pm.expect(body.boosted).to.eql(false);",
-              "});"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{boostDealerToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"make\": \"Kia\",\n  \"model\": \"Sportage\",\n  \"year\": 2020,\n  \"priceUsd\": 13000,\n  \"mileageKm\": 45000,\n  \"city\": \"Aleppo\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings"
-      }
-    },
-    {
-      "name": "38. Boost Listing without auth (expect 401)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('unauthorized', () => pm.response.to.have.status(401));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "url": "{{baseUrl}}/api/listings/{{boostListingId}}/boost"
-      }
-    },
-    {
-      "name": "39. Boost Listing as Dealer B (expect 403, not their listing)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('forbidden', () => pm.response.to.have.status(403));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Authorization", "value": "Bearer {{dealerBToken}}" }],
-        "url": "{{baseUrl}}/api/listings/{{boostListingId}}/boost"
-      }
-    },
-    {
-      "name": "40. Boost Listing as Boost-Test Dealer (expect 200, boosted=true)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.test('ok', () => pm.response.to.have.status(200));",
-              "pm.test('boosted', () => pm.expect(body.boosted).to.eql(true));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Authorization", "value": "Bearer {{boostDealerToken}}" }],
-        "url": "{{baseUrl}}/api/listings/{{boostListingId}}/boost"
-      }
-    },
-    {
-      "name": "41. Boost Nonexistent Listing (expect 404)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('not found', () => pm.response.to.have.status(404));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Authorization", "value": "Bearer {{boostDealerToken}}" }],
-        "url": "{{baseUrl}}/api/listings/999999999/boost"
-      }
-    },
-    {
-      "name": "42. Mark Boost-Test Listing Sold",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('status=SOLD', () => pm.expect(pm.response.json().status).to.eql('SOLD'));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Authorization", "value": "Bearer {{boostDealerToken}}" }],
-        "url": "{{baseUrl}}/api/listings/{{boostListingId}}/mark-sold"
-      }
-    },
-    {
-      "name": "43. Boost Sold Listing (expect 409)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('conflict', () => pm.response.to.have.status(409));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Authorization", "value": "Bearer {{boostDealerToken}}" }],
-        "url": "{{baseUrl}}/api/listings/{{boostListingId}}/boost"
-      }
-    },
-    {
-      "name": "44. Register Delete-Test Dealer",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.collectionVariables.set('deleteDealerToken', body.token);",
-              "pm.test('created', () => pm.response.to.have.status(201));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Daraa Delete Test\",\n  \"email\": \"deleteDealer.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Daraa\"\n}"
-        },
-        "url": "{{baseUrl}}/api/dealers"
-      }
-    },
-    {
-      "name": "45. Create Listing for Delete Tests",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.collectionVariables.set('deleteListingId', body.id);",
-              "pm.test('created', () => pm.response.to.have.status(201));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{deleteDealerToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"make\": \"Kia\",\n  \"model\": \"Rio\",\n  \"year\": 2017,\n  \"priceUsd\": 6000,\n  \"mileageKm\": 100000,\n  \"city\": \"Daraa\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings"
-      }
-    },
-    {
-      "name": "46. Delete Listing without auth (expect 401)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('unauthorized', () => pm.response.to.have.status(401));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "DELETE",
-        "url": "{{baseUrl}}/api/listings/{{deleteListingId}}"
-      }
-    },
-    {
-      "name": "47. Delete Listing as Dealer B (expect 403, not their listing)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('forbidden', () => pm.response.to.have.status(403));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "DELETE",
-        "header": [{ "key": "Authorization", "value": "Bearer {{dealerBToken}}" }],
-        "url": "{{baseUrl}}/api/listings/{{deleteListingId}}"
-      }
-    },
-    {
-      "name": "48. Delete Listing as Delete-Test Dealer (expect 204)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('deleted', () => pm.response.to.have.status(204));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "DELETE",
-        "header": [{ "key": "Authorization", "value": "Bearer {{deleteDealerToken}}" }],
-        "url": "{{baseUrl}}/api/listings/{{deleteListingId}}"
-      }
-    },
-    {
-      "name": "49. Get Deleted Listing (expect 404)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('not found', () => pm.response.to.have.status(404));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/api/listings/{{deleteListingId}}"
-      }
-    },
-    {
-      "name": "50. Delete Nonexistent Listing (expect 404)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('not found', () => pm.response.to.have.status(404));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "DELETE",
-        "header": [{ "key": "Authorization", "value": "Bearer {{deleteDealerToken}}" }],
-        "url": "{{baseUrl}}/api/listings/999999999"
-      }
-    },
-    {
-      "name": "51. Register Message-Test Seller",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.collectionVariables.set('msgSellerToken', body.token);",
-              "pm.test('created', () => pm.response.to.have.status(201));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Hama Msg Seller\",\n  \"email\": \"msgSeller.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Hama\"\n}"
-        },
-        "url": "{{baseUrl}}/api/dealers"
-      }
-    },
-    {
-      "name": "52. Register Message-Test Buyer",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.collectionVariables.set('msgBuyerToken', body.token);",
-              "pm.test('created', () => pm.response.to.have.status(201));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Hama Msg Buyer\",\n  \"email\": \"msgBuyer.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Hama\"\n}"
-        },
-        "url": "{{baseUrl}}/api/dealers"
-      }
-    },
-    {
-      "name": "53. Register Message-Test Other Dealer (non-participant)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.collectionVariables.set('msgOtherToken', body.token);",
-              "pm.test('created', () => pm.response.to.have.status(201));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Hama Msg Other\",\n  \"email\": \"msgOther.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Hama\"\n}"
-        },
-        "url": "{{baseUrl}}/api/dealers"
-      }
-    },
-    {
-      "name": "54. Create Listing for Messaging Tests (Seller)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.collectionVariables.set('msgListingId', body.id);",
-              "pm.test('created', () => pm.response.to.have.status(201));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{msgSellerToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"make\": \"Honda\",\n  \"model\": \"Civic\",\n  \"year\": 2019,\n  \"priceUsd\": 11000,\n  \"mileageKm\": 40000,\n  \"city\": \"Hama\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings"
-      }
-    },
-    {
-      "name": "55. Seller Messages Own Listing (expect 409)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('conflict', () => pm.response.to.have.status(409));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{msgSellerToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"message\": \"hi myself\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings/{{msgListingId}}/conversations"
-      }
-    },
-    {
-      "name": "56. Start Conversation without auth (expect 401)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('unauthorized', () => pm.response.to.have.status(401));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"message\": \"hi\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings/{{msgListingId}}/conversations"
-      }
-    },
-    {
-      "name": "57. Buyer Starts Conversation (expect 201)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.collectionVariables.set('conversationId', body.id);",
-              "pm.test('created', () => pm.response.to.have.status(201));",
-              "pm.test('other party is the seller', () => pm.expect(body.otherPartyName).to.eql('Hama Msg Seller'));",
-              "pm.test('preview matches', () => pm.expect(body.lastMessagePreview).to.eql('Is this still available?'));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{msgBuyerToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"message\": \"Is this still available?\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings/{{msgListingId}}/conversations"
-      }
-    },
-    {
-      "name": "58. Buyer Sends Second Message (expect same conversation reused)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.test('same conversation id', () => pm.expect(body.id).to.eql(pm.collectionVariables.get('conversationId')));",
-              "pm.test('preview updated', () => pm.expect(body.lastMessagePreview).to.eql('Also, does it have AC?'));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{msgBuyerToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"message\": \"Also, does it have AC?\"\n}"
-        },
-        "url": "{{baseUrl}}/api/listings/{{msgListingId}}/conversations"
-      }
-    },
-    {
-      "name": "59. Non-Participant Reads Messages (expect 403)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('forbidden', () => pm.response.to.have.status(403));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [{ "key": "Authorization", "value": "Bearer {{msgOtherToken}}" }],
-        "url": "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
-      }
-    },
-    {
-      "name": "60. Non-Participant Replies (expect 403)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('forbidden', () => pm.response.to.have.status(403));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{msgOtherToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"message\": \"butting in\"\n}"
-        },
-        "url": "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
-      }
-    },
-    {
-      "name": "61. Get Messages without auth (expect 401)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('unauthorized', () => pm.response.to.have.status(401));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
-      }
-    },
-    {
-      "name": "62. Seller Lists Conversations (expect unreadCount=2)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "const conv = body.content.find(c => c.id === pm.collectionVariables.get('conversationId'));",
-              "pm.test('ok', () => pm.response.to.have.status(200));",
-              "pm.test('found in list', () => pm.expect(conv).to.not.be.undefined);",
-              "pm.test('unread=2', () => pm.expect(conv.unreadCount).to.eql(2));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [{ "key": "Authorization", "value": "Bearer {{msgSellerToken}}" }],
-        "url": "{{baseUrl}}/api/conversations"
-      }
-    },
-    {
-      "name": "63. Seller Reads Messages (marks read, expect 2 messages)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.test('ok', () => pm.response.to.have.status(200));",
-              "pm.test('2 messages', () => pm.expect(body.totalElements).to.eql(2));",
-              "pm.test('not mine', () => pm.expect(body.content.every(m => m.mine === false)).to.be.true);",
-              "pm.test('chronological order', () => pm.expect(body.content[0].body).to.eql('Is this still available?'));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [{ "key": "Authorization", "value": "Bearer {{msgSellerToken}}" }],
-        "url": "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
-      }
-    },
-    {
-      "name": "64. Seller Lists Conversations Again (expect unreadCount=0 after reading)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "const conv = body.content.find(c => c.id === pm.collectionVariables.get('conversationId'));",
-              "pm.test('unread=0', () => pm.expect(conv.unreadCount).to.eql(0));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [{ "key": "Authorization", "value": "Bearer {{msgSellerToken}}" }],
-        "url": "{{baseUrl}}/api/conversations"
-      }
-    },
-    {
-      "name": "65. Seller Replies",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "pm.test('created', () => pm.response.to.have.status(201));",
-              "pm.test('mine for seller', () => pm.expect(body.mine).to.eql(true));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{msgSellerToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"message\": \"Yes, still available!\"\n}"
-        },
-        "url": "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
-      }
-    },
-    {
-      "name": "66. Buyer Lists Conversations (expect unreadCount=1, other party=seller)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "const body = pm.response.json();",
-              "const conv = body.content.find(c => c.id === pm.collectionVariables.get('conversationId'));",
-              "pm.test('found', () => pm.expect(conv).to.not.be.undefined);",
-              "pm.test('unread=1', () => pm.expect(conv.unreadCount).to.eql(1));",
-              "pm.test('other party is seller', () => pm.expect(conv.otherPartyName).to.eql('Hama Msg Seller'));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "header": [{ "key": "Authorization", "value": "Bearer {{msgBuyerToken}}" }],
-        "url": "{{baseUrl}}/api/conversations"
-      }
-    },
-    {
-      "name": "67. Reply to Nonexistent Conversation (expect 404)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('not found', () => pm.response.to.have.status(404));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{msgBuyerToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"message\": \"hi\"\n}"
-        },
-        "url": "{{baseUrl}}/api/conversations/999999999/messages"
-      }
-    },
-    {
-      "name": "68. Reply with Blank Message (expect 400)",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('bad request', () => pm.response.to.have.status(400));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{msgBuyerToken}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"message\": \"\"\n}"
-        },
-        "url": "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
-      }
-    }
-  ]
+﻿{
+    "info":  {
+                 "name":  "souq-sayarat API",
+                 "description":  "Dealer + listing walkthrough for the souq-sayarat car marketplace. Run requests top to bottom â€” each one saves IDs/tokens into collection variables that later requests use automatically. Covers registration, login, ownership checks, the FREE-tier listing quota (the monetization gate), saving/favoriting listings, editing a published listing (including the sold-listing edit lock), boosting a listing (with the sold-listing boost lock), deleting a listing, and in-app buyer/dealer messaging (conversation reuse, unread counts, read receipts, participant-only access). Image upload is not covered here since multipart file upload isn\u0027t portable across machines â€” see conversation/README for manual curl steps.",
+                 "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+             },
+    "variable":  [
+                     {
+                         "key":  "baseUrl",
+                         "value":  "http://localhost:8080"
+                     },
+                     {
+                         "key":  "dealerAId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "dealerAEmail",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "dealerAToken",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "dealerBId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "dealerBToken",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "listingId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "editDealerToken",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "editListingId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "boostDealerToken",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "boostListingId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "deleteDealerToken",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "deleteListingId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "msgSellerToken",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "msgBuyerToken",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "msgOtherToken",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "msgListingId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "conversationId",
+                         "value":  ""
+                     }
+                 ],
+    "item":  [
+                 {
+                     "name":  "1. Health Check",
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/actuator/health"
+                                 }
+                 },
+                 {
+                     "name":  "2. Register Dealer A (FREE tier)",
+                     "event":  [
+                                   {
+                                       "listen":  "prerequest",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.collectionVariables.set(\u0027dealerAEmail\u0027, `dealerA.${Date.now()}@example.com`);"
+                                                               ]
+                                                  }
+                                   },
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027dealerAId\u0027, body.dealer.id);",
+                                                                   "pm.collectionVariables.set(\u0027dealerAToken\u0027, body.token);",
+                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));",
+                                                                   "pm.test(\u0027tier is FREE\u0027, () =\u003e pm.expect(body.dealer.subscriptionTier).to.eql(\u0027FREE\u0027));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"name\": \"Damascus Auto\",\n  \"email\": \"{{dealerAEmail}}\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Damascus\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/dealers"
+                                 }
+                 },
+                 {
+                     "name":  "3. Register Dealer A Again (expect 409 duplicate email)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027conflict\u0027, () =\u003e pm.response.to.have.status(409));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"name\": \"Damascus Auto\",\n  \"email\": \"{{dealerAEmail}}\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Damascus\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/dealers"
+                                 }
+                 },
+                 {
+                     "name":  "4. Register Dealer B",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027dealerBId\u0027, body.dealer.id);",
+                                                                   "pm.collectionVariables.set(\u0027dealerBToken\u0027, body.token);",
+                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"name\": \"Aleppo Motors\",\n  \"email\": \"dealerB.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Aleppo\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/dealers"
+                                 }
+                 },
+                 {
+                     "name":  "5. Login Dealer A (wrong password, expect 401)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027unauthorized\u0027, () =\u003e pm.response.to.have.status(401));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"email\": \"{{dealerAEmail}}\",\n  \"password\": \"wrong-password\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/auth/login"
+                                 }
+                 },
+                 {
+                     "name":  "6. Login Dealer A (correct password, refreshes token)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027dealerAToken\u0027, body.token);",
+                                                                   "pm.test(\u0027ok\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"email\": \"{{dealerAEmail}}\",\n  \"password\": \"correct-horse\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/auth/login"
+                                 }
+                 },
+                 {
+                     "name":  "7. Create Listing without auth (expect 401)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027unauthorized\u0027, () =\u003e pm.response.to.have.status(401));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"make\": \"Toyota\",\n  \"model\": \"Corolla\",\n  \"year\": 2018,\n  \"priceUsd\": 12000,\n  \"mileageKm\": 60000,\n  \"city\": \"Damascus\",\n  \"description\": \"Well maintained\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings"
+                                 }
+                 },
+                 {
+                     "name":  "8. Create Listing (Dealer A)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027listingId\u0027, body.id);",
+                                                                   "pm.test(\u0027created, status=ACTIVE\u0027, () =\u003e {",
+                                                                   "  pm.response.to.have.status(201);",
+                                                                   "  pm.expect(body.status).to.eql(\u0027ACTIVE\u0027);",
+                                                                   "  pm.expect(body.dealerId).to.eql(pm.collectionVariables.get(\u0027dealerAId\u0027));",
+                                                                   "});"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerAToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"make\": \"Toyota\",\n  \"model\": \"Corolla\",\n  \"year\": 2018,\n  \"priceUsd\": 12000,\n  \"mileageKm\": 60000,\n  \"city\": \"Damascus\",\n  \"description\": \"Well maintained\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings"
+                                 }
+                 },
+                 {
+                     "name":  "9. Search Listings (public, filter by make)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.test(\u0027ok, contains our listing\u0027, () =\u003e {",
+                                                                   "  pm.response.to.have.status(200);",
+                                                                   "  pm.expect(body.content.some(l =\u003e l.id === pm.collectionVariables.get(\u0027listingId\u0027))).to.be.true;",
+                                                                   "});"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/api/listings?make=Toyota\u0026city=Damascus"
+                                 }
+                 },
+                 {
+                     "name":  "10. Get Listing by ID (public)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027ok\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/api/listings/{{listingId}}"
+                                 }
+                 },
+                 {
+                     "name":  "11. Mark Sold as Dealer B (expect 403, not their listing)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027forbidden\u0027, () =\u003e pm.response.to.have.status(403));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerBToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/listings/{{listingId}}/mark-sold"
+                                 }
+                 },
+                 {
+                     "name":  "12. Mark Sold as Dealer A (expect 200, status=SOLD)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.test(\u0027status=SOLD\u0027, () =\u003e {",
+                                                                   "  pm.response.to.have.status(200);",
+                                                                   "  pm.expect(body.status).to.eql(\u0027SOLD\u0027);",
+                                                                   "});"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerAToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/listings/{{listingId}}/mark-sold"
+                                 }
+                 },
+                 {
+                     "name":  "13. Create Active Listing #1/5 (Dealer A)",
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerAToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"make\": \"Kia\",\n  \"model\": \"Sportage\",\n  \"year\": 2019,\n  \"priceUsd\": 15000,\n  \"mileageKm\": 40000,\n  \"city\": \"Damascus\",\n  \"description\": \"Quota filler 1\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings"
+                                 }
+                 },
+                 {
+                     "name":  "14. Create Active Listing #2/5 (Dealer A)",
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerAToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"make\": \"Kia\",\n  \"model\": \"Sportage\",\n  \"year\": 2019,\n  \"priceUsd\": 15000,\n  \"mileageKm\": 40000,\n  \"city\": \"Damascus\",\n  \"description\": \"Quota filler 2\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings"
+                                 }
+                 },
+                 {
+                     "name":  "15. Create Active Listing #3/5 (Dealer A)",
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerAToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"make\": \"Kia\",\n  \"model\": \"Sportage\",\n  \"year\": 2019,\n  \"priceUsd\": 15000,\n  \"mileageKm\": 40000,\n  \"city\": \"Damascus\",\n  \"description\": \"Quota filler 3\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings"
+                                 }
+                 },
+                 {
+                     "name":  "16. Create Active Listing #4/5 (Dealer A)",
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerAToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"make\": \"Kia\",\n  \"model\": \"Sportage\",\n  \"year\": 2019,\n  \"priceUsd\": 15000,\n  \"mileageKm\": 40000,\n  \"city\": \"Damascus\",\n  \"description\": \"Quota filler 4\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings"
+                                 }
+                 },
+                 {
+                     "name":  "17. Create Active Listing #5/5 (Dealer A, hits FREE cap)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerAToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"make\": \"Kia\",\n  \"model\": \"Sportage\",\n  \"year\": 2019,\n  \"priceUsd\": 15000,\n  \"mileageKm\": 40000,\n  \"city\": \"Damascus\",\n  \"description\": \"Quota filler 5\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings"
+                                 }
+                 },
+                 {
+                     "name":  "18. Create 6th Listing (expect 402 quota exceeded)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027payment required, upsell to paid tier\u0027, () =\u003e pm.response.to.have.status(402));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerAToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"make\": \"Kia\",\n  \"model\": \"Sportage\",\n  \"year\": 2019,\n  \"priceUsd\": 15000,\n  \"mileageKm\": 40000,\n  \"city\": \"Damascus\",\n  \"description\": \"Should be rejected\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings"
+                                 }
+                 },
+                 {
+                     "name":  "19. Get Nonexistent Listing (expect 404)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027not found\u0027, () =\u003e pm.response.to.have.status(404));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/api/listings/999999999"
+                                 }
+                 },
+                 {
+                     "name":  "20. Save Listing without auth (expect 401)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027unauthorized\u0027, () =\u003e pm.response.to.have.status(401));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/api/saved-listings/{{listingId}}"
+                                 }
+                 },
+                 {
+                     "name":  "21. Save Listing as Dealer A",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027saved\u0027, () =\u003e pm.response.to.have.status(204));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerAToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/saved-listings/{{listingId}}"
+                                 }
+                 },
+                 {
+                     "name":  "22. Save Same Listing Again (idempotent, expect 204)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027still 204, no duplicate error\u0027, () =\u003e pm.response.to.have.status(204));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerAToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/saved-listings/{{listingId}}"
+                                 }
+                 },
+                 {
+                     "name":  "23. List Saved Listings (expect exactly 1, not 2, despite saving twice)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.test(\u0027ok\u0027, () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.test(\u0027exactly one saved listing\u0027, () =\u003e pm.expect(body.totalElements).to.eql(1));",
+                                                                   "pm.test(\u0027it is the saved listing\u0027, () =\u003e pm.expect(body.content[0].listing.id).to.eql(pm.collectionVariables.get(\u0027listingId\u0027)));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerAToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/saved-listings"
+                                 }
+                 },
+                 {
+                     "name":  "24. Unsave Listing as Dealer A",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027unsaved\u0027, () =\u003e pm.response.to.have.status(204));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "DELETE",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerAToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/saved-listings/{{listingId}}"
+                                 }
+                 },
+                 {
+                     "name":  "25. List Saved Listings After Unsave (expect empty)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.test(\u0027empty\u0027, () =\u003e pm.expect(body.totalElements).to.eql(0));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerAToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/saved-listings"
+                                 }
+                 },
+                 {
+                     "name":  "26. Save Nonexistent Listing (expect 404)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027not found\u0027, () =\u003e pm.response.to.have.status(404));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerAToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/saved-listings/999999999"
+                                 }
+                 },
+                 {
+                     "name":  "27. Register Edit-Test Dealer",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027editDealerToken\u0027, body.token);",
+                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"name\": \"Homs Edit Test\",\n  \"email\": \"editDealer.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Homs\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/dealers"
+                                 }
+                 },
+                 {
+                     "name":  "28. Create Listing for Edit Tests (Edit-Test Dealer)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027editListingId\u0027, body.id);",
+                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{editDealerToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"make\": \"Toyota\",\n  \"model\": \"Corolla\",\n  \"year\": 2018,\n  \"priceUsd\": 9000,\n  \"mileageKm\": 80000,\n  \"city\": \"Homs\",\n  \"description\": \"typo verzion\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings"
+                                 }
+                 },
+                 {
+                     "name":  "29. Edit Listing without auth (expect 401)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027unauthorized\u0027, () =\u003e pm.response.to.have.status(401));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "PUT",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"make\": \"Toyota\",\n  \"model\": \"Corolla\",\n  \"year\": 2018,\n  \"priceUsd\": 1,\n  \"mileageKm\": 80000,\n  \"city\": \"Homs\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings/{{editListingId}}"
+                                 }
+                 },
+                 {
+                     "name":  "30. Edit Listing as Dealer B (expect 403, not their listing)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027forbidden\u0027, () =\u003e pm.response.to.have.status(403));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "PUT",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerBToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"make\": \"Toyota\",\n  \"model\": \"Corolla\",\n  \"year\": 2018,\n  \"priceUsd\": 1,\n  \"mileageKm\": 80000,\n  \"city\": \"Homs\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings/{{editListingId}}"
+                                 }
+                 },
+                 {
+                     "name":  "31. Edit Listing as Edit-Test Dealer (expect 200, fields updated)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.test(\u0027ok\u0027, () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.test(\u0027price updated\u0027, () =\u003e pm.expect(body.priceUsd).to.eql(8500));",
+                                                                   "pm.test(\u0027description updated\u0027, () =\u003e pm.expect(body.description).to.eql(\u0027fixed description\u0027));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "PUT",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{editDealerToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"make\": \"Toyota\",\n  \"model\": \"Corolla\",\n  \"year\": 2018,\n  \"priceUsd\": 8500,\n  \"mileageKm\": 80000,\n  \"city\": \"Homs\",\n  \"description\": \"fixed description\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings/{{editListingId}}"
+                                 }
+                 },
+                 {
+                     "name":  "32. Edit Nonexistent Listing (expect 404)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027not found\u0027, () =\u003e pm.response.to.have.status(404));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "PUT",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{editDealerToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"make\": \"Toyota\",\n  \"model\": \"Corolla\",\n  \"year\": 2018,\n  \"priceUsd\": 8500,\n  \"mileageKm\": 80000,\n  \"city\": \"Homs\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings/999999999"
+                                 }
+                 },
+                 {
+                     "name":  "33. Edit Listing with missing required field (expect 400)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027bad request\u0027, () =\u003e pm.response.to.have.status(400));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "PUT",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{editDealerToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"make\": \"Toyota\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings/{{editListingId}}"
+                                 }
+                 },
+                 {
+                     "name":  "34. Mark Edit-Test Listing Sold (Edit-Test Dealer)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027status=SOLD\u0027, () =\u003e pm.expect(pm.response.json().status).to.eql(\u0027SOLD\u0027));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{editDealerToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/listings/{{editListingId}}/mark-sold"
+                                 }
+                 },
+                 {
+                     "name":  "35. Edit Sold Listing (expect 409)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027conflict\u0027, () =\u003e pm.response.to.have.status(409));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "PUT",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{editDealerToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"make\": \"Toyota\",\n  \"model\": \"Corolla\",\n  \"year\": 2018,\n  \"priceUsd\": 8500,\n  \"mileageKm\": 80000,\n  \"city\": \"Homs\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings/{{editListingId}}"
+                                 }
+                 },
+                 {
+                     "name":  "36. Register Boost-Test Dealer",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027boostDealerToken\u0027, body.token);",
+                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"name\": \"Aleppo Boost Test\",\n  \"email\": \"boostDealer.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Aleppo\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/dealers"
+                                 }
+                 },
+                 {
+                     "name":  "37. Create Listing for Boost Tests",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027boostListingId\u0027, body.id);",
+                                                                   "pm.test(\u0027created, not boosted yet\u0027, () =\u003e {",
+                                                                   "  pm.response.to.have.status(201);",
+                                                                   "  pm.expect(body.boosted).to.eql(false);",
+                                                                   "});"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{boostDealerToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"make\": \"Kia\",\n  \"model\": \"Sportage\",\n  \"year\": 2020,\n  \"priceUsd\": 13000,\n  \"mileageKm\": 45000,\n  \"city\": \"Aleppo\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings"
+                                 }
+                 },
+                 {
+                     "name":  "38. Boost Listing without auth (expect 401)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027unauthorized\u0027, () =\u003e pm.response.to.have.status(401));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/api/listings/{{boostListingId}}/boost"
+                                 }
+                 },
+                 {
+                     "name":  "39. Boost Listing as Dealer B (expect 403, not their listing)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027forbidden\u0027, () =\u003e pm.response.to.have.status(403));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerBToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/listings/{{boostListingId}}/boost"
+                                 }
+                 },
+                 {
+                     "name":  "40. Boost Listing as Boost-Test Dealer (expect 200, boosted=true)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.test(\u0027ok\u0027, () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.test(\u0027boosted\u0027, () =\u003e pm.expect(body.boosted).to.eql(true));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{boostDealerToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/listings/{{boostListingId}}/boost"
+                                 }
+                 },
+                 {
+                     "name":  "41. Boost Nonexistent Listing (expect 404)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027not found\u0027, () =\u003e pm.response.to.have.status(404));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{boostDealerToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/listings/999999999/boost"
+                                 }
+                 },
+                 {
+                     "name":  "42. Mark Boost-Test Listing Sold",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027status=SOLD\u0027, () =\u003e pm.expect(pm.response.json().status).to.eql(\u0027SOLD\u0027));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{boostDealerToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/listings/{{boostListingId}}/mark-sold"
+                                 }
+                 },
+                 {
+                     "name":  "43. Boost Sold Listing (expect 409)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027conflict\u0027, () =\u003e pm.response.to.have.status(409));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{boostDealerToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/listings/{{boostListingId}}/boost"
+                                 }
+                 },
+                 {
+                     "name":  "44. Register Delete-Test Dealer",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027deleteDealerToken\u0027, body.token);",
+                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"name\": \"Daraa Delete Test\",\n  \"email\": \"deleteDealer.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Daraa\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/dealers"
+                                 }
+                 },
+                 {
+                     "name":  "45. Create Listing for Delete Tests",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027deleteListingId\u0027, body.id);",
+                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{deleteDealerToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"make\": \"Kia\",\n  \"model\": \"Rio\",\n  \"year\": 2017,\n  \"priceUsd\": 6000,\n  \"mileageKm\": 100000,\n  \"city\": \"Daraa\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings"
+                                 }
+                 },
+                 {
+                     "name":  "46. Delete Listing without auth (expect 401)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027unauthorized\u0027, () =\u003e pm.response.to.have.status(401));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "DELETE",
+                                     "url":  "{{baseUrl}}/api/listings/{{deleteListingId}}"
+                                 }
+                 },
+                 {
+                     "name":  "47. Delete Listing as Dealer B (expect 403, not their listing)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027forbidden\u0027, () =\u003e pm.response.to.have.status(403));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "DELETE",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{dealerBToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/listings/{{deleteListingId}}"
+                                 }
+                 },
+                 {
+                     "name":  "48. Delete Listing as Delete-Test Dealer (expect 204)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027deleted\u0027, () =\u003e pm.response.to.have.status(204));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "DELETE",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{deleteDealerToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/listings/{{deleteListingId}}"
+                                 }
+                 },
+                 {
+                     "name":  "49. Get Deleted Listing (expect 404)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027not found\u0027, () =\u003e pm.response.to.have.status(404));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/api/listings/{{deleteListingId}}"
+                                 }
+                 },
+                 {
+                     "name":  "50. Delete Nonexistent Listing (expect 404)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027not found\u0027, () =\u003e pm.response.to.have.status(404));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "DELETE",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{deleteDealerToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/listings/999999999"
+                                 }
+                 },
+                 {
+                     "name":  "51. Register Message-Test Seller",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027msgSellerToken\u0027, body.token);",
+                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"name\": \"Hama Msg Seller\",\n  \"email\": \"msgSeller.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Hama\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/dealers"
+                                 }
+                 },
+                 {
+                     "name":  "52. Register Message-Test Buyer",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027msgBuyerToken\u0027, body.token);",
+                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"name\": \"Hama Msg Buyer\",\n  \"email\": \"msgBuyer.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Hama\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/dealers"
+                                 }
+                 },
+                 {
+                     "name":  "53. Register Message-Test Other Dealer (non-participant)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027msgOtherToken\u0027, body.token);",
+                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"name\": \"Hama Msg Other\",\n  \"email\": \"msgOther.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Hama\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/dealers"
+                                 }
+                 },
+                 {
+                     "name":  "54. Create Listing for Messaging Tests (Seller)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027msgListingId\u0027, body.id);",
+                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{msgSellerToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"make\": \"Honda\",\n  \"model\": \"Civic\",\n  \"year\": 2019,\n  \"priceUsd\": 11000,\n  \"mileageKm\": 40000,\n  \"city\": \"Hama\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings"
+                                 }
+                 },
+                 {
+                     "name":  "55. Seller Messages Own Listing (expect 409)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027conflict\u0027, () =\u003e pm.response.to.have.status(409));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{msgSellerToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"message\": \"hi myself\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings/{{msgListingId}}/conversations"
+                                 }
+                 },
+                 {
+                     "name":  "56. Start Conversation without auth (expect 401)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027unauthorized\u0027, () =\u003e pm.response.to.have.status(401));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"message\": \"hi\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings/{{msgListingId}}/conversations"
+                                 }
+                 },
+                 {
+                     "name":  "57. Buyer Starts Conversation (expect 201)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027conversationId\u0027, body.id);",
+                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));",
+                                                                   "pm.test(\u0027other party is the seller\u0027, () =\u003e pm.expect(body.otherPartyName).to.eql(\u0027Hama Msg Seller\u0027));",
+                                                                   "pm.test(\u0027preview matches\u0027, () =\u003e pm.expect(body.lastMessagePreview).to.eql(\u0027Is this still available?\u0027));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{msgBuyerToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"message\": \"Is this still available?\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings/{{msgListingId}}/conversations"
+                                 }
+                 },
+                 {
+                     "name":  "58. Buyer Sends Second Message (expect same conversation reused)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.test(\u0027same conversation id\u0027, () =\u003e pm.expect(body.id).to.eql(pm.collectionVariables.get(\u0027conversationId\u0027)));",
+                                                                   "pm.test(\u0027preview updated\u0027, () =\u003e pm.expect(body.lastMessagePreview).to.eql(\u0027Also, does it have AC?\u0027));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{msgBuyerToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"message\": \"Also, does it have AC?\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/listings/{{msgListingId}}/conversations"
+                                 }
+                 },
+                 {
+                     "name":  "59. Non-Participant Reads Messages (expect 403)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027forbidden\u0027, () =\u003e pm.response.to.have.status(403));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{msgOtherToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
+                                 }
+                 },
+                 {
+                     "name":  "60. Non-Participant Replies (expect 403)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027forbidden\u0027, () =\u003e pm.response.to.have.status(403));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{msgOtherToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"message\": \"butting in\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
+                                 }
+                 },
+                 {
+                     "name":  "61. Get Messages without auth (expect 401)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027unauthorized\u0027, () =\u003e pm.response.to.have.status(401));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
+                                 }
+                 },
+                 {
+                     "name":  "62. Seller Lists Conversations (expect unreadCount=2)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "const conv = body.content.find(c =\u003e c.id === pm.collectionVariables.get(\u0027conversationId\u0027));",
+                                                                   "pm.test(\u0027ok\u0027, () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.test(\u0027found in list\u0027, () =\u003e pm.expect(conv).to.not.be.undefined);",
+                                                                   "pm.test(\u0027unread=2\u0027, () =\u003e pm.expect(conv.unreadCount).to.eql(2));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{msgSellerToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/conversations"
+                                 }
+                 },
+                 {
+                     "name":  "63. Seller Reads Messages (marks read, expect 2 messages)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.test(\u0027ok\u0027, () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.test(\u00272 messages\u0027, () =\u003e pm.expect(body.totalElements).to.eql(2));",
+                                                                   "pm.test(\u0027not mine\u0027, () =\u003e pm.expect(body.content.every(m =\u003e m.mine === false)).to.be.true);",
+                                                                   "pm.test(\u0027chronological order\u0027, () =\u003e pm.expect(body.content[0].body).to.eql(\u0027Is this still available?\u0027));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{msgSellerToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
+                                 }
+                 },
+                 {
+                     "name":  "64. Seller Lists Conversations Again (expect unreadCount=0 after reading)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "const conv = body.content.find(c =\u003e c.id === pm.collectionVariables.get(\u0027conversationId\u0027));",
+                                                                   "pm.test(\u0027unread=0\u0027, () =\u003e pm.expect(conv.unreadCount).to.eql(0));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{msgSellerToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/conversations"
+                                 }
+                 },
+                 {
+                     "name":  "65. Seller Replies",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));",
+                                                                   "pm.test(\u0027mine for seller\u0027, () =\u003e pm.expect(body.mine).to.eql(true));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{msgSellerToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"message\": \"Yes, still available!\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
+                                 }
+                 },
+                 {
+                     "name":  "66. Buyer Lists Conversations (expect unreadCount=1, other party=seller)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "const conv = body.content.find(c =\u003e c.id === pm.collectionVariables.get(\u0027conversationId\u0027));",
+                                                                   "pm.test(\u0027found\u0027, () =\u003e pm.expect(conv).to.not.be.undefined);",
+                                                                   "pm.test(\u0027unread=1\u0027, () =\u003e pm.expect(conv.unreadCount).to.eql(1));",
+                                                                   "pm.test(\u0027other party is seller\u0027, () =\u003e pm.expect(conv.otherPartyName).to.eql(\u0027Hama Msg Seller\u0027));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{msgBuyerToken}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/conversations"
+                                 }
+                 },
+                 {
+                     "name":  "67. Reply to Nonexistent Conversation (expect 404)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027not found\u0027, () =\u003e pm.response.to.have.status(404));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{msgBuyerToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"message\": \"hi\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/conversations/999999999/messages"
+                                 }
+                 },
+                 {
+                     "name":  "68. Reply with Blank Message (expect 400)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027bad request\u0027, () =\u003e pm.response.to.have.status(400));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{msgBuyerToken}}"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"message\": \"\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/conversations/{{conversationId}}/messages"
+                                 }
+                 },
+                 {
+                     "name":  "69. Forgot Password (unknown email, expect 204, no enumeration)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027no content\u0027, () =\u003e pm.response.to.have.status(204));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"email\": \"nobody@example.com\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/auth/password/forgot"
+                                 }
+                 },
+                 {
+                     "name":  "70. Forgot Password (Dealer A, expect 204, code sent via configured channel)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027no content\u0027, () =\u003e pm.response.to.have.status(204));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"email\": \"{{dealerAEmail}}\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/auth/password/forgot"
+                                 }
+                 },
+                 {
+                     "name":  "71. Reset Password with wrong code (expect 401 uniform error)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027unauthorized\u0027, () =\u003e pm.response.to.have.status(401));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"email\": \"{{dealerAEmail}}\",\n  \"code\": \"000000\",\n  \"newPassword\": \"postman-new-password\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/auth/password/reset"
+                                 }
+                 }
+             ]
 }

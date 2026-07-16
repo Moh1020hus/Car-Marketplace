@@ -42,7 +42,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/listings/mine", "/api/listings/recommended").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/dealers/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/listings/**", "/api/dealers/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/dealers", "/api/auth/login", "/api/auth/google").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/dealers", "/api/auth/login", "/api/auth/google",
+                                "/api/auth/password/forgot", "/api/auth/password/reset").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/google/link").authenticated()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .requestMatchers("/error").permitAll()
