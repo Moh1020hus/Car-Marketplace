@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
 import '../../l10n/api_error_messages.dart';
+import '../../widgets/skeleton.dart';
 import 'conversation_screen.dart';
 
 class ConversationSummary {
@@ -109,7 +110,14 @@ class _InboxScreenState extends State<InboxScreen> {
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return Shimmer(
+                child: ListView.separated(
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: 8,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (_, __) => const SkeletonConversationTile(),
+                ),
+              );
             }
             if (snapshot.hasError) {
               return ListView(
@@ -149,16 +157,25 @@ class _InboxScreenState extends State<InboxScreen> {
                 if (index == conversations.length) {
                   return Padding(
                     padding: const EdgeInsets.all(12),
-                    child: OutlinedButton.icon(
-                      onPressed: _loadingMore ? null : _loadMore,
-                      icon: _loadingMore
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.expand_more_rounded),
-                      label: const Text('عرض المزيد'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: _loadingMore ? null : _loadMore,
+                          icon: _loadingMore
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.expand_more_rounded),
+                          label: const Text('عرض المزيد'),
+                        ),
+                        if (_loadingMore)
+                          const Shimmer(child: SkeletonConversationTile()),
+                      ],
                     ),
                   );
                 }

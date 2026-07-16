@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
 import '../../l10n/api_error_messages.dart';
+import '../../widgets/skeleton.dart';
 
 class ChatMessage {
   final int id;
@@ -124,7 +125,20 @@ class _ConversationScreenState extends State<ConversationScreen> {
               future: _future,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
+                  return Shimmer(
+                    child: ListView(
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: const EdgeInsets.all(12),
+                      children: const [
+                        SkeletonMessageBubble(widthFactor: 0.55),
+                        SkeletonMessageBubble(mine: true, widthFactor: 0.4),
+                        SkeletonMessageBubble(widthFactor: 0.65),
+                        SkeletonMessageBubble(widthFactor: 0.35),
+                        SkeletonMessageBubble(mine: true, widthFactor: 0.5),
+                        SkeletonMessageBubble(mine: true, widthFactor: 0.3),
+                      ],
+                    ),
+                  );
                 }
                 if (snapshot.hasError) {
                   return Center(
@@ -165,20 +179,28 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     if (index == messages.length) {
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Center(
-                          child: OutlinedButton.icon(
-                            onPressed: _loadingMore ? null : _loadMore,
-                            icon: _loadingMore
-                                ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.expand_more_rounded),
-                            label: const Text('عرض رسائل أحدث'),
-                          ),
+                        child: Column(
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: _loadingMore ? null : _loadMore,
+                              icon: _loadingMore
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.expand_more_rounded),
+                              label: const Text('عرض رسائل أحدث'),
+                            ),
+                            if (_loadingMore) ...const [
+                              SizedBox(height: 8),
+                              Shimmer(
+                                child: SkeletonMessageBubble(widthFactor: 0.5),
+                              ),
+                            ],
+                          ],
                         ),
                       );
                     }

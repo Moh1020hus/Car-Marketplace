@@ -8,6 +8,7 @@ import '../../models/listing.dart';
 import '../../saved/saved_listings_service.dart';
 import '../../widgets/liquid_glass.dart';
 import '../../widgets/listing_card.dart';
+import '../../widgets/skeleton.dart';
 import '../auth/login_screen.dart';
 
 class SavedTab extends StatefulWidget {
@@ -100,7 +101,15 @@ class _SavedTabState extends State<SavedTab> {
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return Shimmer(
+              child: ListView.separated(
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 116),
+                itemCount: 6,
+                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                itemBuilder: (_, __) => const SkeletonListTile(lines: 3),
+              ),
+            );
           }
           if (snapshot.hasError) {
             final error = snapshot.error!;
@@ -142,7 +151,7 @@ class _SavedTabState extends State<SavedTab> {
                   ListingCard(listing: listing),
                   const SizedBox(height: 10),
                 ],
-                if (_hasMore)
+                if (_hasMore) ...[
                   OutlinedButton.icon(
                     onPressed: _loadingMore ? null : _loadMore,
                     icon: _loadingMore
@@ -154,6 +163,11 @@ class _SavedTabState extends State<SavedTab> {
                         : const Icon(Icons.expand_more_rounded),
                     label: const Text('عرض المزيد'),
                   ),
+                  if (_loadingMore) ...const [
+                    SizedBox(height: 10),
+                    Shimmer(child: SkeletonListTile(lines: 3)),
+                  ],
+                ],
               ],
             ),
           );

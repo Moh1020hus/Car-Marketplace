@@ -29,7 +29,9 @@ class ApiClient {
   })  : _httpClient = httpClient ?? http.Client(),
         _storage = storage ?? const FlutterSecureStorage();
 
-  static final ApiClient instance = ApiClient();
+  /// Process-wide client. Reassignable so widget tests can install an
+  /// [ApiClient] backed by a mock [http.Client].
+  static ApiClient instance = ApiClient();
 
   static const _tokenKey = 'auth_token';
   static const _refreshTokenKey = 'refresh_token';

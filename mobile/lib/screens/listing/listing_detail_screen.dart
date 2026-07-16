@@ -9,6 +9,7 @@ import '../../saved/saved_listings_service.dart';
 import '../../models/vehicle_options.dart';
 import '../../widgets/listing_card.dart';
 import '../../widgets/liquid_glass.dart';
+import '../../widgets/skeleton.dart';
 
 class ListingDetailScreen extends StatefulWidget {
   final int listingId;
@@ -173,7 +174,10 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
         future: _detailFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const SingleChildScrollView(
+              physics: NeverScrollableScrollPhysics(),
+              child: Shimmer(child: SkeletonDetail()),
+            );
           }
           if (snapshot.hasError) {
             final error = snapshot.error!;

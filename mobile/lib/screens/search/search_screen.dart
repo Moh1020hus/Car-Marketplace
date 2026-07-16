@@ -8,6 +8,7 @@ import '../../models/vehicle_options.dart';
 import '../../theme.dart';
 import '../../widgets/liquid_glass.dart';
 import '../../widgets/listing_card.dart';
+import '../../widgets/skeleton.dart';
 
 const String _dollarSign = r'$';
 
@@ -408,6 +409,23 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             ),
           ],
+          if (_loading) ...[
+            const SizedBox(height: 24),
+            // Results skeleton under the (still usable) filter area.
+            Shimmer(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SkeletonLine(height: 16, widthFactor: 0.3),
+                  const SizedBox(height: 12),
+                  for (var i = 0; i < 6; i++) ...const [
+                    SkeletonListTile(lines: 3),
+                    SizedBox(height: 10),
+                  ],
+                ],
+              ),
+            ),
+          ],
           if (_results != null && !_loading) ...[
             const SizedBox(height: 24),
             Row(
@@ -425,7 +443,7 @@ class _SearchScreenState extends State<SearchScreen> {
               ListingCard(listing: listing),
               const SizedBox(height: 10),
             ],
-            if (_hasMore && _results!.isNotEmpty)
+            if (_hasMore && _results!.isNotEmpty) ...[
               OutlinedButton.icon(
                 onPressed: _loadingMore ? null : () => _search(loadMore: true),
                 icon: _loadingMore
@@ -437,6 +455,20 @@ class _SearchScreenState extends State<SearchScreen> {
                     : const Icon(Icons.expand_more_rounded),
                 label: const Text('عرض المزيد'),
               ),
+              // The next page "materializes" below the pagination button.
+              if (_loadingMore) ...const [
+                SizedBox(height: 10),
+                Shimmer(
+                  child: Column(
+                    children: [
+                      SkeletonListTile(lines: 3),
+                      SizedBox(height: 10),
+                      SkeletonListTile(lines: 3),
+                    ],
+                  ),
+                ),
+              ],
+            ],
             if (_results!.isEmpty)
               const LiquidGlass(
                 child: Padding(

@@ -253,6 +253,74 @@ class SkeletonListTile extends StatelessWidget {
   }
 }
 
+/// Placeholder that mirrors the inbox conversation rows: circular avatar
+/// plus name and preview lines (same geometry as a two-line [ListTile]).
+class SkeletonConversationTile extends StatelessWidget {
+  const SkeletonConversationTile({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsetsDirectional.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      child: Row(
+        children: [
+          SkeletonBox(
+            width: 40,
+            height: 40,
+            borderRadius: BorderRadius.all(Radius.circular(20)),
+          ),
+          SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SkeletonLine(height: 14, widthFactor: 0.45),
+                SizedBox(height: AppSpacing.xs),
+                SkeletonLine(height: 12, widthFactor: 0.7),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Placeholder that mirrors a chat bubble in the conversation screen —
+/// same margin, max-width fraction, and corner radius as the real bubbles.
+class SkeletonMessageBubble extends StatelessWidget {
+  final bool mine;
+  final double widthFactor;
+
+  const SkeletonMessageBubble({
+    super.key,
+    this.mine = false,
+    this.widthFactor = 0.5,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // Real bubbles use physical left/right alignment; mirror that here.
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: FractionallySizedBox(
+          widthFactor: widthFactor,
+          child: const SkeletonBox(
+            height: 42,
+            borderRadius: BorderRadius.all(Radius.circular(14)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Placeholder that mirrors the listing detail screen: 260-high gallery
 /// block, title/price/location lines, and the quick-specs card.
 class SkeletonDetail extends StatelessWidget {

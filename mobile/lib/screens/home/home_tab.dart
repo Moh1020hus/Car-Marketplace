@@ -6,6 +6,7 @@ import '../../models/listing.dart';
 import '../../theme.dart';
 import '../../widgets/listing_card.dart';
 import '../../widgets/liquid_glass.dart';
+import '../../widgets/skeleton.dart';
 import '../../widgets/theme_toggle.dart';
 import '../messages/inbox_screen.dart';
 
@@ -161,7 +162,23 @@ class _HomeTabState extends State<HomeTab> {
           future: _listingsFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return CustomScrollView(
+                physics: const NeverScrollableScrollPhysics(),
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.xs,
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: _SearchBarStub(onTap: widget.onOpenSearch),
+                    ),
+                  ),
+                  const SliverToBoxAdapter(child: _HomeFeedSkeleton()),
+                ],
+              );
             }
             if (snapshot.hasError) {
               final error = snapshot.error!;
@@ -302,11 +319,94 @@ class _HomeTabState extends State<HomeTab> {
                       ),
                     ),
                   ),
+                // The next page "materializes": skeleton cards below the
+                // pagination button while it loads.
+                if (_loadingMore)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      0,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: Shimmer(
+                        child: GridView(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          gridDelegate:
+                              const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 280,
+                            mainAxisSpacing: AppSpacing.md,
+                            crossAxisSpacing: AppSpacing.sm,
+                            childAspectRatio: 0.68,
+                          ),
+                          children: List.generate(
+                            2,
+                            (_) => const SkeletonGridCard(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 const SliverToBoxAdapter(child: SizedBox(height: 112)),
               ],
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+/// Loading placeholder for the home feed: mirrors the boosted strip and
+/// listing grid slivers under one shimmer sweep.
+class _HomeFeedSkeleton extends StatelessWidget {
+  const _HomeFeedSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Shimmer(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 10),
+            child: SkeletonLine(height: 14, widthFactor: 0.35),
+          ),
+          SizedBox(
+            height: 310,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              itemCount: 3,
+              separatorBuilder: (_, __) =>
+                  const SizedBox(width: AppSpacing.sm),
+              itemBuilder: (_, __) => const SizedBox(
+                width: 210,
+                child: SkeletonGridCard(),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 10),
+            child: SkeletonLine(height: 14, widthFactor: 0.35),
+          ),
+          GridView(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 280,
+              mainAxisSpacing: AppSpacing.md,
+              crossAxisSpacing: AppSpacing.sm,
+              childAspectRatio: 0.68,
+            ),
+            children: List.generate(4, (_) => const SkeletonGridCard()),
+          ),
+        ],
       ),
     );
   }
