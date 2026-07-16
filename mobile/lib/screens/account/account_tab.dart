@@ -178,16 +178,12 @@ class _AccountTabState extends State<AccountTab> {
                       Container(
                         width: 60,
                         height: 60,
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceElevated,
                           shape: BoxShape.circle,
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              AppColors.cyan,
-                              AppColors.blue,
-                              AppColors.violet,
-                            ],
+                          border: Border.all(
+                            color: AppColors.hairline,
+                            width: 0.7,
                           ),
                         ),
                         alignment: Alignment.center,
@@ -196,7 +192,7 @@ class _AccountTabState extends State<AccountTab> {
                               ? dealer.name[0].toUpperCase()
                               : '?',
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: AppColors.titanium,
                             fontSize: 22,
                             fontWeight: FontWeight.w700,
                           ),
@@ -231,12 +227,12 @@ class _AccountTabState extends State<AccountTab> {
                 const SizedBox(height: 12),
                 if (dealer.needsProfileCompletion) ...[
                   LiquidGlass(
-                    tint: AppColors.blue,
+                    tint: AppColors.champagne,
                     opacity: 0.12,
                     padding: EdgeInsets.zero,
                     child: ListTile(
                       leading: const Icon(Icons.contact_phone_rounded,
-                          color: AppColors.blue),
+                          color: AppColors.champagne),
                       title: const Text('إكمال ملف البائع'),
                       subtitle: const Text(
                         'أضف رقم الهاتف والمدينة قبل نشر أي إعلان.',
@@ -262,12 +258,12 @@ class _AccountTabState extends State<AccountTab> {
                       if (!unlimited) ...[
                         const SizedBox(height: 8),
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(2),
                           child: LinearProgressIndicator(
                             value: quotaRatio,
-                            minHeight: 9,
-                            backgroundColor: AppColors.blue.withOpacity(0.12),
-                            color: AppColors.blue,
+                            minHeight: 3,
+                            backgroundColor: AppColors.hairline,
+                            color: AppColors.champagne,
                           ),
                         ),
                       ],
@@ -281,7 +277,7 @@ class _AccountTabState extends State<AccountTab> {
                     children: [
                       ListTile(
                         leading: const Icon(Icons.view_list_rounded,
-                            color: AppColors.blue),
+                            color: AppColors.metadata),
                         title: const Text('إعلاناتي'),
                         trailing: const Icon(Icons.chevron_left_rounded),
                         onTap: () => Navigator.of(context)
@@ -294,7 +290,7 @@ class _AccountTabState extends State<AccountTab> {
                       const Divider(height: 1),
                       ListTile(
                         leading: const Icon(Icons.chat_bubble_rounded,
-                            color: AppColors.cyan),
+                            color: AppColors.metadata),
                         title: const Text('الرسائل'),
                         trailing: const Icon(Icons.chevron_left_rounded),
                         onTap: () => Navigator.of(context).push(
@@ -306,7 +302,7 @@ class _AccountTabState extends State<AccountTab> {
                       ListTile(
                         leading: const Icon(
                           Icons.lock_rounded,
-                          color: AppColors.violet,
+                          color: AppColors.metadata,
                         ),
                         title: const Text('كلمة المرور'),
                         subtitle: const Text('تغيير أو تعيين كلمة المرور'),

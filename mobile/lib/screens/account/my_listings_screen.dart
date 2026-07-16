@@ -6,6 +6,7 @@ import '../../l10n/arabic_labels.dart';
 import '../../models/listing.dart';
 import '../listing/add_edit_listing_screen.dart';
 import '../listing/listing_detail_screen.dart';
+import '../../widgets/listing_card.dart';
 
 class MyListingsScreen extends StatefulWidget {
   const MyListingsScreen({super.key});
@@ -213,8 +214,7 @@ class _MyListingCard extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
-                  if (listing.boosted)
-                    const Icon(Icons.bolt, color: Colors.amber, size: 20),
+                  if (listing.boosted) const PremiumFeaturedBadge(),
                 ],
               ),
               const SizedBox(height: 4),

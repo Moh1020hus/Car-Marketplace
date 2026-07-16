@@ -6,12 +6,20 @@ import '../../models/listing.dart';
 import '../../theme.dart';
 import '../../widgets/listing_card.dart';
 import '../../widgets/liquid_glass.dart';
+import '../../widgets/theme_toggle.dart';
 import '../messages/inbox_screen.dart';
 
 class HomeTab extends StatefulWidget {
   final VoidCallback onOpenSearch;
+  final bool isDark;
+  final VoidCallback onToggleTheme;
 
-  const HomeTab({super.key, required this.onOpenSearch});
+  const HomeTab({
+    super.key,
+    required this.onOpenSearch,
+    required this.isDark,
+    required this.onToggleTheme,
+  });
 
   @override
   State<HomeTab> createState() => _HomeTabState();
@@ -115,7 +123,7 @@ class _HomeTabState extends State<HomeTab> {
         ),
         actions: [
           Padding(
-            padding: const EdgeInsetsDirectional.only(end: 12),
+            padding: const EdgeInsetsDirectional.only(end: 8),
             child: FutureBuilder<int>(
               future: _unreadCount(),
               builder: (context, snapshot) {
@@ -136,6 +144,13 @@ class _HomeTabState extends State<HomeTab> {
                   ),
                 );
               },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 12),
+            child: ThemeToggle(
+              isDark: widget.isDark,
+              onPressed: widget.onToggleTheme,
             ),
           ),
         ],
@@ -306,11 +321,11 @@ class _SearchBarStub extends StatelessWidget {
   Widget build(BuildContext context) {
     return LiquidGlass(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(AppRadii.card),
       onTap: onTap,
       child: Row(
         children: [
-          const Icon(Icons.search_rounded, color: AppColors.blue),
+          const Icon(Icons.search_rounded, color: AppColors.champagne),
           const SizedBox(width: 11),
           Expanded(
             child: Text(
@@ -344,14 +359,7 @@ class _SectionHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(7),
-            decoration: BoxDecoration(
-              color: AppColors.blue.withOpacity(0.14),
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Icon(icon, color: AppColors.blue, size: 17),
-          ),
+          Icon(icon, color: AppColors.champagne, size: 18),
           const SizedBox(width: 10),
           Text(title, style: Theme.of(context).textTheme.titleMedium),
         ],

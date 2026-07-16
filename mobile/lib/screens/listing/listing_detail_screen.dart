@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme.dart';
 import '../../api/api_client.dart';
 import '../../l10n/api_error_messages.dart';
 import '../../l10n/arabic_labels.dart';
@@ -7,6 +8,7 @@ import '../../models/public_dealer.dart';
 import '../../saved/saved_listings_service.dart';
 import '../../models/vehicle_options.dart';
 import '../../widgets/listing_card.dart';
+import '../../widgets/liquid_glass.dart';
 
 class ListingDetailScreen extends StatefulWidget {
   final int listingId;
@@ -221,8 +223,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                               ),
                             ),
                             if (detail.boosted)
-                              const Icon(Icons.bolt,
-                                  color: Colors.amber, size: 26),
+                              const PremiumFeaturedBadge(fontSize: 11),
                           ],
                         ),
                         const SizedBox(height: 8),
@@ -389,46 +390,104 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
   }
 
   Widget _buildQuickSpecs(ListingDetail detail) {
-    final specs = <(IconData, String, String)>[
-      if (detail.mileageKm != null)
-        (Icons.speed, 'المسافة المقطوعة', '${detail.mileageKm} كم'),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primarySpecs = <(IconData, String, String)>[
+      (
+        Icons.speed_rounded,
+        'المسافة المقطوعة',
+        detail.mileageKm == null ? 'غير محدد' : '${detail.mileageKm} كم'
+      ),
       (Icons.calendar_today_outlined, 'سنة الصنع', '${detail.year}'),
-      if (detail.fuelType != null)
-        (
-          Icons.local_gas_station_outlined,
-          'نوع الوقود',
-          titleCase(detail.fuelType!)
-        ),
-      if (detail.transmission != null)
-        (
-          Icons.settings_outlined,
-          'ناقل الحركة',
-          titleCase(detail.transmission!)
-        ),
-      if (detail.bodyType != null)
-        (
-          Icons.directions_car_outlined,
-          'نوع الهيكل',
-          titleCase(detail.bodyType!)
-        ),
-      if (detail.condition != null)
-        (Icons.verified_outlined, 'الحالة', titleCase(detail.condition!)),
+      (
+        Icons.local_gas_station_outlined,
+        'نوع الوقود',
+        detail.fuelType == null ? 'غير محدد' : titleCase(detail.fuelType!)
+      ),
+      (
+        Icons.settings_outlined,
+        'ناقل الحركة',
+        detail.transmission == null
+            ? 'غير محدد'
+            : titleCase(detail.transmission!)
+      ),
     ];
-    if (specs.isEmpty) return const SizedBox.shrink();
+    final additionalSpecs = <(String, String)>[
+      if (detail.bodyType != null) ('نوع الهيكل', titleCase(detail.bodyType!)),
+      if (detail.condition != null) ('الحالة', titleCase(detail.condition!)),
+    ];
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: GridView.count(
-        crossAxisCount: 2,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        childAspectRatio: 3.6,
-        mainAxisSpacing: 4,
-        crossAxisSpacing: 4,
-        children: [
-          for (final (icon, label, value) in specs)
-            _SpecTile(icon: icon, label: label, value: value),
-        ],
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+      child: LiquidGlass(
+        tint: isDark ? Colors.white : AppColors.linen,
+        opacity: isDark ? 0.04 : 0.72,
+        blur: 16,
+        borderColor: isDark
+            ? Colors.white.withOpacity(0.08)
+            : AppColors.charcoal.withOpacity(0.08),
+        borderWidth: 1,
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: AppColors.iceBlue.withOpacity(0.13),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: const Icon(
+                    Icons.dashboard_customize_outlined,
+                    color: AppColors.iceBlue,
+                    size: 18,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  'المواصفات الرئيسية',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                return GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  childAspectRatio: constraints.maxWidth >= 520 ? 2.4 : 1.55,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  children: [
+                    for (final (icon, label, value) in primarySpecs)
+                      _SpecTile(icon: icon, label: label, value: value),
+                  ],
+                );
+              },
+            ),
+            if (additionalSpecs.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Divider(
+                color: isDark
+                    ? Colors.white.withOpacity(0.07)
+                    : AppColors.charcoal.withOpacity(0.08),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (label, value) in additionalSpecs)
+                    _AdditionalSpec(label: label, value: value),
+                ],
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -444,25 +503,108 @@ class _SpecTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 20, color: Theme.of(context).colorScheme.outline),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: Theme.of(context).textTheme.bodySmall),
-              Text(value,
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodyMedium
-                      ?.copyWith(fontWeight: FontWeight.w600)),
-            ],
-          ),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: isDark
+            ? Colors.white.withOpacity(0.022)
+            : Colors.white.withOpacity(0.54),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withOpacity(0.06)
+              : AppColors.charcoal.withOpacity(0.07),
+          width: 0.7,
         ),
-      ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: AppColors.iceBlue.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(icon, size: 19, color: AppColors.iceBlue),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).textTheme.bodySmall?.color,
+                      ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AdditionalSpec extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _AdditionalSpec({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      decoration: BoxDecoration(
+        color: isDark
+            ? Colors.white.withOpacity(0.025)
+            : Colors.white.withOpacity(0.54),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withOpacity(0.07)
+              : AppColors.charcoal.withOpacity(0.07),
+          width: 0.7,
+        ),
+      ),
+      child: RichText(
+        text: TextSpan(
+          style: Theme.of(context).textTheme.bodySmall,
+          children: [
+            TextSpan(
+              text: '$label  ',
+              style: TextStyle(
+                color: Theme.of(context).textTheme.bodySmall?.color,
+              ),
+            ),
+            TextSpan(
+              text: value,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

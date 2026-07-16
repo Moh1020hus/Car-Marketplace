@@ -1,16 +1,26 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  static const ink = Color(0xFF080B14);
-  static const midnight = Color(0xFF111827);
-  static const blue = Color(0xFF74A7FF);
-  static const cyan = Color(0xFF59E1E6);
-  static const violet = Color(0xFFA78BFA);
-  static const amber = Color(0xFFFFB340);
-  static const feedCardDark = Color(0xFF1B2130);
-  static const feedCardLight = Color(0xFFFFFFFF);
-  static const feedCardBorderDark = Color(0xFF2A3346);
-  static const feedMetadata = Color(0xFF98A2B8);
+  static const obsidian = Color(0xFF090A0B);
+  static const midnight = Color(0xFF0D0E10);
+  static const surface = Color(0xFF121315);
+  static const surfaceElevated = Color(0xFF18191C);
+  static const titanium = Color(0xFFF2F1ED);
+  static const champagne = Color(0xFFC3A66B);
+  static const bronze = Color(0xFF8E7449);
+  static const iceBlue = Color(0xFF68D5FF);
+  static const metadata = Color(0xFF92959B);
+  static const muted = Color(0xFF6F7278);
+  static const hairline = Color(0xFF292B2F);
+  static const danger = Color(0xFFE27171);
+  static const linen = Color(0xFFECE7DC);
+  static const charcoal = Color(0xFF252522);
+  static const olive = Color(0xFF65704B);
+  static const warmGrey = Color(0xFF777167);
+  static const feedCardDark = surfaceElevated;
+  static const feedCardLight = Color(0xFFF7F6F2);
+  static const feedCardBorderDark = hairline;
+  static const feedMetadata = metadata;
 }
 
 class AppSpacing {
@@ -23,18 +33,19 @@ class AppSpacing {
 }
 
 class AppRadii {
-  static const card = 22.0;
-  static const image = 18.0;
+  static const card = 14.0;
+  static const image = 11.0;
+  static const control = 9.0;
 }
 
 class AppShadows {
   static List<BoxShadow> feedCard(Brightness brightness) => [
         BoxShadow(
           color: Colors.black.withOpacity(
-            brightness == Brightness.dark ? 0.34 : 0.12,
+            brightness == Brightness.dark ? 0.20 : 0.08,
           ),
-          blurRadius: 24,
-          offset: const Offset(0, 12),
+          blurRadius: 12,
+          offset: const Offset(0, 6),
         ),
       ];
 }
@@ -44,163 +55,218 @@ class AppTheme {
   static ThemeData dark = _build(Brightness.dark);
 
   static ThemeData _build(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    final background = isDark ? AppColors.obsidian : const Color(0xFFF5F4F0);
+    final surface = isDark ? AppColors.surface : const Color(0xFFFCFBF8);
+    final onSurface = isDark ? AppColors.titanium : AppColors.charcoal;
+    final border = isDark ? AppColors.hairline : const Color(0xFFD8D4CB);
     final scheme = ColorScheme.fromSeed(
-      seedColor: AppColors.blue,
+      seedColor: AppColors.champagne,
       brightness: brightness,
-      secondary: AppColors.cyan,
     ).copyWith(
-      primary: AppColors.blue,
-      secondary: AppColors.cyan,
-      tertiary: AppColors.violet,
-      surface: brightness == Brightness.dark
-          ? AppColors.midnight
-          : const Color(0xFFF7FAFF),
+      primary: isDark ? AppColors.titanium : const Color(0xFF171719),
+      onPrimary: isDark ? AppColors.obsidian : Colors.white,
+      secondary: AppColors.champagne,
+      onSecondary: AppColors.obsidian,
+      surface: background,
+      onSurface: onSurface,
+      outline: border,
+      error: AppColors.danger,
     );
+    final baseTextTheme = ThemeData(
+      brightness: brightness,
+      fontFamily: 'IBM Plex Sans Arabic',
+    ).textTheme.apply(
+          bodyColor: onSurface,
+          displayColor: onSurface,
+          fontFamily: 'IBM Plex Sans Arabic',
+        );
+
     return ThemeData(
       useMaterial3: true,
+      brightness: brightness,
+      fontFamily: 'IBM Plex Sans Arabic',
       colorScheme: scheme,
-      scaffoldBackgroundColor: scheme.surface,
+      scaffoldBackgroundColor: background,
       canvasColor: Colors.transparent,
-      splashFactory: InkSparkle.splashFactory,
-      textTheme: ThemeData(brightness: brightness).textTheme.copyWith(
-            headlineSmall: TextStyle(
-              color: scheme.onSurface,
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-            ),
-            titleLarge: TextStyle(
-              color: scheme.onSurface,
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-            ),
-            titleMedium: TextStyle(
-              color: scheme.onSurface,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+      splashFactory: InkRipple.splashFactory,
+      textTheme: baseTextTheme.copyWith(
+        headlineSmall: baseTextTheme.headlineSmall?.copyWith(
+          fontSize: 25,
+          fontWeight: FontWeight.w700,
+          height: 1.25,
+          letterSpacing: -0.2,
+        ),
+        titleLarge: baseTextTheme.titleLarge?.copyWith(
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          height: 1.25,
+        ),
+        titleMedium: baseTextTheme.titleMedium?.copyWith(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          height: 1.35,
+        ),
+        titleSmall: baseTextTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+        bodyMedium: baseTextTheme.bodyMedium?.copyWith(
+          fontWeight: FontWeight.w400,
+          height: 1.5,
+        ),
+        bodySmall: baseTextTheme.bodySmall?.copyWith(
+          color: isDark ? AppColors.metadata : const Color(0xFF6D6B67),
+          fontWeight: FontWeight.w300,
+          height: 1.45,
+        ),
+        labelLarge: baseTextTheme.labelLarge?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      iconTheme: IconThemeData(color: onSurface),
       appBarTheme: AppBarTheme(
-        backgroundColor: Colors.transparent,
-        foregroundColor: scheme.onSurface,
+        backgroundColor: background,
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: onSurface,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
-          color: scheme.onSurface,
+          fontFamily: 'IBM Plex Sans Arabic',
+          color: onSurface,
           fontSize: 23,
           fontWeight: FontWeight.w700,
         ),
       ),
       cardTheme: CardTheme(
         elevation: 0,
-        color: Colors.white.withOpacity(
-          brightness == Brightness.dark ? 0.10 : 0.62,
-        ),
+        color: surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
-          side: BorderSide(
-            color: Colors.white.withOpacity(
-              brightness == Brightness.dark ? 0.12 : 0.72,
-            ),
-          ),
+          borderRadius: BorderRadius.circular(AppRadii.card),
+          side: BorderSide(color: border, width: 0.6),
         ),
         margin: EdgeInsets.zero,
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: Colors.white.withOpacity(
-          brightness == Brightness.dark ? 0.09 : 0.54,
-        ),
-        selectedColor: AppColors.blue.withOpacity(0.24),
-        side: BorderSide(
-          color: Colors.white.withOpacity(
-            brightness == Brightness.dark ? 0.12 : 0.66,
-          ),
-        ),
+        backgroundColor: surface,
+        selectedColor: onSurface,
+        disabledColor: surface.withOpacity(0.5),
+        side: BorderSide(color: border, width: 0.7),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadii.control),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        checkmarkColor: background,
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.transparent,
-        indicatorColor: AppColors.blue.withOpacity(0.22),
+        indicatorColor: Colors.transparent,
         elevation: 0,
-        height: 68,
+        height: 70,
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          return IconThemeData(
+            color: states.contains(WidgetState.selected)
+                ? onSurface
+                : isDark
+                    ? AppColors.muted
+                    : const Color(0xFF77736B),
+            size: 24,
+          );
+        }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           return TextStyle(
+            fontFamily: 'IBM Plex Sans Arabic',
             color: states.contains(WidgetState.selected)
-                ? scheme.onSurface
-                : scheme.onSurface.withOpacity(0.62),
+                ? onSurface
+                : isDark
+                    ? AppColors.muted
+                    : const Color(0xFF77736B),
             fontWeight: states.contains(WidgetState.selected)
-                ? FontWeight.w700
-                : FontWeight.w500,
+                ? FontWeight.w600
+                : FontWeight.w400,
             fontSize: 11,
           );
         }),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white.withOpacity(
-          brightness == Brightness.dark ? 0.09 : 0.58,
+        fillColor: surface,
+        labelStyle: TextStyle(color: onSurface.withOpacity(0.68)),
+        hintStyle: TextStyle(
+          color: isDark ? AppColors.muted : const Color(0xFF85827C),
+          fontWeight: FontWeight.w300,
         ),
+        prefixIconColor: isDark ? AppColors.metadata : const Color(0xFF77746E),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide(
-            color: Colors.white.withOpacity(
-              brightness == Brightness.dark ? 0.12 : 0.72,
-            ),
-          ),
+          borderRadius: BorderRadius.circular(AppRadii.control),
+          borderSide: BorderSide(color: border, width: 0.7),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide(
-            color: Colors.white.withOpacity(
-              brightness == Brightness.dark ? 0.12 : 0.72,
-            ),
-          ),
+          borderRadius: BorderRadius.circular(AppRadii.control),
+          borderSide: BorderSide(color: border, width: 0.7),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: const BorderSide(color: AppColors.blue, width: 1.4),
+          borderRadius: BorderRadius.circular(AppRadii.control),
+          borderSide: BorderSide(color: onSurface, width: 1),
         ),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.blue,
-          foregroundColor: Colors.white,
+          backgroundColor: onSurface,
+          foregroundColor: background,
+          disabledBackgroundColor:
+              isDark ? AppColors.surfaceElevated : const Color(0xFFE2E0DA),
+          disabledForegroundColor:
+              isDark ? AppColors.muted : const Color(0xFF8B8881),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(AppRadii.control),
           ),
-          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(
+            fontFamily: 'IBM Plex Sans Arabic',
+            fontWeight: FontWeight.w600,
+          ),
+          elevation: 0,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: scheme.onSurface,
+          foregroundColor: onSurface,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-          side: BorderSide(
-            color: Colors.white.withOpacity(
-              brightness == Brightness.dark ? 0.24 : 0.86,
-            ),
-          ),
+          side: BorderSide(color: border, width: 0.7),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(AppRadii.control),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: 'IBM Plex Sans Arabic',
+            fontWeight: FontWeight.w500,
           ),
         ),
       ),
       sliderTheme: SliderThemeData(
-        activeTrackColor: AppColors.blue,
-        inactiveTrackColor: AppColors.blue.withOpacity(0.18),
-        thumbColor: Colors.white,
-        overlayColor: AppColors.blue.withOpacity(0.16),
+        trackHeight: 2,
+        activeTrackColor: onSurface,
+        inactiveTrackColor: border,
+        thumbColor: onSurface,
+        overlayColor: onSurface.withOpacity(0.08),
+        thumbShape: const RoundSliderThumbShape(
+          enabledThumbRadius: 6,
+          elevation: 0,
+          pressedElevation: 0,
+        ),
+        rangeThumbShape: const RoundRangeSliderThumbShape(
+          enabledThumbRadius: 6,
+          elevation: 0,
+          pressedElevation: 0,
+        ),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
       ),
       dividerTheme: DividerThemeData(
-        color: Colors.white.withOpacity(
-          brightness == Brightness.dark ? 0.10 : 0.56,
-        ),
+        color: border,
+        thickness: 0.6,
+        space: 1,
       ),
     );
   }

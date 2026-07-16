@@ -37,6 +37,8 @@ void main() {
     expect(find.text('Volkswagen Jetta'), findsOneWidget);
     expect(find.text('190,489 كم • 2005'), findsOneWidget);
     expect(find.text('Berlin'), findsOneWidget);
+    expect(find.text('\u0645\u0645\u064a\u0632'), findsOneWidget);
+    expect(find.byIcon(Icons.bolt_rounded), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

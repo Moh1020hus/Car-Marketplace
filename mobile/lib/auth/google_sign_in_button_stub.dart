@@ -1,3 +1,3 @@
 import 'package:flutter/widgets.dart';
 
-Widget buildGoogleSignInButton() => const SizedBox.shrink();
+Widget buildGoogleSignInButton({double width = 320}) => const SizedBox.shrink();

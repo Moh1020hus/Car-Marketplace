@@ -5,6 +5,32 @@ import '../screens/listing/listing_detail_screen.dart';
 import '../theme.dart';
 import 'liquid_glass.dart';
 
+class PremiumFeaturedBadge extends StatelessWidget {
+  final double fontSize;
+
+  const PremiumFeaturedBadge({super.key, this.fontSize = 10});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppColors.champagne, width: 0.7),
+      ),
+      child: Text(
+        '\u2022 \u0645\u0645\u064a\u0632',
+        style: TextStyle(
+          color: AppColors.champagne,
+          fontSize: fontSize,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
 class ListingGridCard extends StatelessWidget {
   final Listing listing;
   final VoidCallback? onTap;
@@ -87,24 +113,30 @@ class ListingGridCard extends StatelessWidget {
                             vertical: AppSpacing.xxs,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.amber,
-                            borderRadius: BorderRadius.circular(99),
+                            color: Colors.black.withOpacity(0.64),
+                            borderRadius: BorderRadius.circular(7),
+                            border: Border.all(
+                              color: AppColors.champagne,
+                              width: 0.7,
+                            ),
                           ),
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                Icons.bolt_rounded,
-                                color: Colors.black,
-                                size: 15,
+                              Text(
+                                '\u2022 ',
+                                style: TextStyle(
+                                  color: AppColors.champagne,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
-                              SizedBox(width: 2),
                               Text(
                                 'مميز',
                                 style: TextStyle(
-                                  color: Colors.black,
+                                  color: AppColors.champagne,
                                   fontSize: 11,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ],
@@ -129,7 +161,7 @@ class ListingGridCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style:
                             Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 15,
                                 ),
                       ),
@@ -138,8 +170,8 @@ class ListingGridCard extends StatelessWidget {
                         r'$' + price,
                         textDirection: TextDirection.ltr,
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              color: AppColors.blue,
-                              fontWeight: FontWeight.w900,
+                              color: Theme.of(context).colorScheme.onSurface,
+                              fontWeight: FontWeight.w700,
                               fontSize: 21,
                             ),
                       ),
@@ -155,7 +187,7 @@ class ListingGridCard extends StatelessWidget {
                               color: isDark
                                   ? AppColors.feedMetadata
                                   : Theme.of(context).colorScheme.outline,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w300,
                             ),
                       ),
                       const SizedBox(height: AppSpacing.xxs),
@@ -228,7 +260,7 @@ class ListingCard extends StatelessWidget {
 
     return LiquidGlass(
       padding: const EdgeInsets.all(10),
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(AppRadii.card),
       onTap: onTap ??
           () {
             Navigator.of(context).push(
@@ -241,7 +273,7 @@ class ListingCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppRadii.image),
             child: listing.coverImageUrl != null
                 ? Image.network(
                     listing.coverImageUrl!,
@@ -271,15 +303,25 @@ class ListingCard extends StatelessWidget {
                     ),
                     if (listing.boosted)
                       Container(
-                        padding: const EdgeInsets.all(5),
-                        decoration: BoxDecoration(
-                          color: AppColors.amber.withOpacity(0.16),
-                          shape: BoxShape.circle,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
                         ),
-                        child: const Icon(
-                          Icons.bolt_rounded,
-                          color: AppColors.amber,
-                          size: 17,
+                        decoration: BoxDecoration(
+                          color: Colors.transparent,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: AppColors.champagne,
+                            width: 0.7,
+                          ),
+                        ),
+                        child: const Text(
+                          '\u2022 \u0645\u0645\u064a\u0632',
+                          style: TextStyle(
+                            color: AppColors.champagne,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                   ],
@@ -288,8 +330,8 @@ class ListingCard extends StatelessWidget {
                 Text(
                   r'$' + price,
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: AppColors.blue,
-                        fontWeight: FontWeight.w800,
+                        color: Theme.of(context).colorScheme.onSurface,
+                        fontWeight: FontWeight.w700,
                       ),
                 ),
                 const SizedBox(height: 7),
@@ -348,14 +390,9 @@ class _CarPlaceholder extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppColors.blue.withOpacity(0.30),
-            AppColors.violet.withOpacity(0.18),
-          ],
-        ),
+        color: Theme.of(context).brightness == Brightness.dark
+            ? AppColors.surface
+            : AppColors.linen,
       ),
       child: Icon(
         Icons.directions_car_filled_rounded,

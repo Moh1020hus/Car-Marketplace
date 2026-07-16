@@ -175,95 +175,171 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('تسجيل الدخول')),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            children: [
-              const SizedBox(height: 16),
-              Text('مرحباً بعودتك',
-                  style: Theme.of(context).textTheme.headlineSmall),
-              const SizedBox(height: 24),
-              TextFormField(
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration:
-                    const InputDecoration(labelText: 'البريد الإلكتروني'),
-                validator: (v) => (v == null || v.isEmpty) ? 'مطلوب' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _passwordController,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'كلمة المرور'),
-                validator: (v) => (v == null || v.isEmpty) ? 'مطلوب' : null,
-              ),
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: TextButton(
-                  key: const Key('forgotPassword'),
-                  onPressed: _busy ? null : _forgotPassword,
-                  child: const Text('نسيت كلمة المرور؟'),
+      body: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Form(
+                key: _formKey,
+                child: ListView(
+                  children: [
+                    const SizedBox(height: 16),
+                    Text('مرحباً بعودتك',
+                        style: Theme.of(context).textTheme.headlineSmall),
+                    const SizedBox(height: 24),
+                    TextFormField(
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration:
+                          const InputDecoration(labelText: 'البريد الإلكتروني'),
+                      validator: (v) =>
+                          (v == null || v.isEmpty) ? 'مطلوب' : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _passwordController,
+                      obscureText: true,
+                      decoration:
+                          const InputDecoration(labelText: 'كلمة المرور'),
+                      validator: (v) =>
+                          (v == null || v.isEmpty) ? 'مطلوب' : null,
+                    ),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton(
+                        key: const Key('forgotPassword'),
+                        onPressed: _busy ? null : _forgotPassword,
+                        child: const Text('نسيت كلمة المرور؟'),
+                      ),
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 12),
+                      Text(_error!,
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.error)),
+                    ],
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      onPressed: _busy ? null : _submit,
+                      child: _busy
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Text('تسجيل الدخول'),
+                    ),
+                    const SizedBox(height: 16),
+                    const Row(
+                      children: [
+                        Expanded(child: Divider()),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 12),
+                          child: Text('أو'),
+                        ),
+                        Expanded(child: Divider()),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    if (kIsWeb)
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final buttonWidth =
+                              constraints.maxWidth.clamp(200.0, 400.0);
+                          final platformViewOffset =
+                              -(MediaQuery.sizeOf(context).width - buttonWidth);
+                          return Directionality(
+                            // Google localizes its platform view through locale: ar.
+                            textDirection: TextDirection.ltr,
+                            child: SizedBox(
+                              width: double.infinity,
+                              height: 44,
+                              child: Center(
+                                child: IgnorePointer(
+                                  ignoring: _busy,
+                                  child: SizedBox(
+                                    width: buttonWidth,
+                                    height: 44,
+                                    child: Stack(
+                                      children: [
+                                        Positioned.fill(
+                                          child: Transform.translate(
+                                            // Keep Flutter's RTL platform view centered.
+                                            offset:
+                                                Offset(platformViewOffset, 0),
+                                            child: buildGoogleSignInButton(
+                                              width: buttonWidth,
+                                            ),
+                                          ),
+                                        ),
+                                        const Positioned(
+                                          left: 1,
+                                          right: 48,
+                                          top: 1,
+                                          bottom: 1,
+                                          child: IgnorePointer(
+                                            child: Directionality(
+                                              textDirection: TextDirection.rtl,
+                                              child: DecoratedBox(
+                                                decoration: BoxDecoration(
+                                                  color: Color(0xFFFFFFFF),
+                                                  borderRadius:
+                                                      BorderRadius.horizontal(
+                                                    left: Radius.circular(3),
+                                                  ),
+                                                ),
+                                                child: Center(
+                                                  child: Text(
+                                                    'المتابعة باستخدام Google',
+                                                    style: TextStyle(
+                                                      color: Color(0xFF202124),
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      )
+                    else
+                      OutlinedButton.icon(
+                        onPressed: _busy ? null : _signInWithGoogle,
+                        icon: const Text(
+                          'G',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        label: const Text('المتابعة باستخدام Google'),
+                      ),
+                    const SizedBox(height: 12),
+                    TextButton(
+                      onPressed: () async {
+                        final registered =
+                            await Navigator.of(context).push<bool>(
+                          MaterialPageRoute(
+                              builder: (_) => const RegisterScreen()),
+                        );
+                        if (registered == true && context.mounted) {
+                          Navigator.of(context).pop(true);
+                        }
+                      },
+                      child: const Text('ليس لديك حساب؟ أنشئ حساباً'),
+                    ),
+                  ],
                 ),
               ),
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Text(_error!,
-                    style:
-                        TextStyle(color: Theme.of(context).colorScheme.error)),
-              ],
-              const SizedBox(height: 20),
-              FilledButton(
-                onPressed: _busy ? null : _submit,
-                child: _busy
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('تسجيل الدخول'),
-              ),
-              const SizedBox(height: 16),
-              const Row(
-                children: [
-                  Expanded(child: Divider()),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12),
-                    child: Text('أو'),
-                  ),
-                  Expanded(child: Divider()),
-                ],
-              ),
-              const SizedBox(height: 16),
-              if (kIsWeb)
-                Center(
-                  child: IgnorePointer(
-                    ignoring: _busy,
-                    child: buildGoogleSignInButton(),
-                  ),
-                )
-              else
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : _signInWithGoogle,
-                  icon: const Text(
-                    'G',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  label: const Text('المتابعة باستخدام Google'),
-                ),
-              const SizedBox(height: 12),
-              TextButton(
-                onPressed: () async {
-                  final registered = await Navigator.of(context).push<bool>(
-                    MaterialPageRoute(builder: (_) => const RegisterScreen()),
-                  );
-                  if (registered == true && context.mounted) {
-                    Navigator.of(context).pop(true);
-                  }
-                },
-                child: const Text('ليس لديك حساب؟ أنشئ حساباً'),
-              ),
-            ],
+            ),
           ),
         ),
       ),

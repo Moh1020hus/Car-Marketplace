@@ -11,7 +11,14 @@ import 'search/search_screen.dart';
 import 'sell/sell_tab.dart';
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({
+    super.key,
+    required this.themeMode,
+    required this.onToggleTheme,
+  });
+
+  final ThemeMode themeMode;
+  final VoidCallback onToggleTheme;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -46,6 +53,8 @@ class _HomeShellState extends State<HomeShell> {
       HomeTab(
         key: ValueKey('home-$_authRevision-$_homeRevision'),
         onOpenSearch: () => setState(() => _index = 1),
+        isDark: widget.themeMode == ThemeMode.dark,
+        onToggleTheme: widget.onToggleTheme,
       ),
       SearchScreen(key: ValueKey('search-$_authRevision')),
       SellTab(key: ValueKey('sell-$_authRevision')),
@@ -58,14 +67,13 @@ class _HomeShellState extends State<HomeShell> {
         backgroundColor: Colors.transparent,
         extendBody: true,
         body: IndexedStack(index: _index, children: tabs),
-        bottomNavigationBar: SafeArea(
-          minimum: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-          child: LiquidGlass(
-            padding: EdgeInsets.zero,
-            borderRadius: BorderRadius.circular(30),
-            blur: 28,
-            opacity:
-                Theme.of(context).brightness == Brightness.dark ? 0.13 : 0.72,
+        bottomNavigationBar: LiquidGlass(
+          padding: EdgeInsets.zero,
+          borderRadius: BorderRadius.zero,
+          blur: 22,
+          opacity: 0.90,
+          child: SafeArea(
+            top: false,
             child: NavigationBar(
               selectedIndex: _index,
               onDestinationSelected: (i) {
@@ -78,28 +86,59 @@ class _HomeShellState extends State<HomeShell> {
               destinations: const [
                 NavigationDestination(
                   icon: Icon(Icons.home_rounded),
+                  selectedIcon: _SelectedNavigationIcon(Icons.home_rounded),
                   label: 'الرئيسية',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.search_rounded),
+                  selectedIcon: _SelectedNavigationIcon(Icons.search_rounded),
                   label: 'البحث',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.add_circle_rounded),
+                  selectedIcon:
+                      _SelectedNavigationIcon(Icons.add_circle_rounded),
                   label: 'بيع',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.favorite_rounded),
+                  selectedIcon: _SelectedNavigationIcon(Icons.favorite_rounded),
                   label: 'المفضلة',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.person_rounded),
+                  selectedIcon: _SelectedNavigationIcon(Icons.person_rounded),
                   label: 'الحساب',
                 ),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _SelectedNavigationIcon extends StatelessWidget {
+  final IconData icon;
+
+  const _SelectedNavigationIcon(this.icon);
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 29,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 23),
+          const SizedBox(height: 4),
+          Container(
+            width: 14,
+            height: 1,
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
+        ],
       ),
     );
   }
