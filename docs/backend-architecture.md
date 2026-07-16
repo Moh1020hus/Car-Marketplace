@@ -20,14 +20,14 @@ web -> application -> repositories/entities
         outbound ports <- infrastructure adapters
 ```
 
-Controllers must not access repositories. Application code must not depend on feature web packages or Spring Web. External integrations are accessed through application-owned interfaces such as `TokenIssuer`, `GoogleIdentityVerifier`, `ImageOptimizer`, `ImageStorage`, and `ImageUpload`.
+Controllers must not access repositories. Application code must not depend on feature web packages or Spring Web. External integrations are accessed through application-owned interfaces such as `TokenIssuer`, `GoogleIdentityVerifier`, `ImageOptimizer`, `ImageStorage`, `ImageUpload`, `VerificationCodeSender`, and `CodeGenerator`.
 
 ## SOLID implementation
 
 - **Single Responsibility:** Web controllers translate HTTP only. Authentication, dealer accounts, listing commands, listing queries, listing images, conversations, saved listings, and storage each have focused services. Listing reads and writes are intentionally separated into `ListingQueryService` and `ListingCommandService`.
 - **Open/Closed:** External behavior is extended through application ports. JWT, Google verification, BCrypt, multipart uploads, image optimization, and S3-compatible storage can be replaced by implementing the relevant interface without changing the use case.
 - **Liskov Substitution:** Infrastructure adapters implement narrow contracts with the same input and output expectations used by application services. Adapter and use-case tests verify valid results and failure behavior.
-- **Interface Segregation:** Ports are deliberately small: `TokenIssuer`, `PasswordHasher`, `GoogleIdentityVerifier`, `ImageOptimizer`, `ImageStorage`, and `ImageUpload` expose only the operations their consumers require.
+- **Interface Segregation:** Ports are deliberately small: `TokenIssuer`, `PasswordHasher`, `GoogleIdentityVerifier`, `ImageOptimizer`, `ImageStorage`, `ImageUpload`, `VerificationCodeSender`, and `CodeGenerator` expose only the operations their consumers require.
 - **Dependency Inversion:** Application and web packages never depend on infrastructure implementations. High-level use cases own the ports, and Spring injects infrastructure adapters at runtime.
 
 Cross-cutting HTTP concerns remain at the boundary: `RequestIdFilter` assigns correlation IDs, `ApiRateLimitFilter` applies configurable abuse budgets, and `ApiExceptionHandler` owns the shared error envelope. Pessimistic row locks protect quota decisions, while entity version columns reject lost concurrent updates.

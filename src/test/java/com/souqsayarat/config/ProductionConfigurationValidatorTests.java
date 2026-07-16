@@ -17,14 +17,16 @@ class ProductionConfigurationValidatorTests {
                 "change-me-to-a-random-32-byte-minimum-secret-before-deploying",
                 "souq-sayarat",
                 "change-me-minio-secret",
-                "http://localhost:*"
+                "http://localhost:*",
+                "log"
         );
 
         assertThatThrownBy(validator::validate)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Unsafe production configuration")
                 .hasMessageContaining("jwt.secret")
-                .hasMessageContaining("allowed-origin-patterns");
+                .hasMessageContaining("allowed-origin-patterns")
+                .hasMessageContaining("notification.channel");
     }
 
     /**
@@ -37,7 +39,8 @@ class ProductionConfigurationValidatorTests {
                 "jwt-signing-secret-with-at-least-thirty-two-characters",
                 "production-access-key",
                 "production-storage-secret-value",
-                "https://app.souqsayarat.example"
+                "https://app.souqsayarat.example",
+                "smtp"
         );
 
         assertThatCode(validator::validate).doesNotThrowAnyException();

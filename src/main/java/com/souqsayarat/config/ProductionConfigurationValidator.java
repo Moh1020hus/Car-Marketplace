@@ -17,6 +17,7 @@ public class ProductionConfigurationValidator {
     private final String storageAccessKey;
     private final String storageSecretKey;
     private final String corsOriginPatterns;
+    private final String notificationChannel;
 
     /**
      * Creates the production validator from fully resolved application configuration.
@@ -26,18 +27,21 @@ public class ProductionConfigurationValidator {
      * @param storageAccessKey configured object-storage access key
      * @param storageSecretKey configured object-storage secret key
      * @param corsOriginPatterns configured browser origin patterns
+     * @param notificationChannel configured verification-code delivery channel
      */
     public ProductionConfigurationValidator(
             @Value("${spring.datasource.password}") String databasePassword,
             @Value("${jwt.secret}") String jwtSecret,
             @Value("${storage.s3.access-key}") String storageAccessKey,
             @Value("${storage.s3.secret-key}") String storageSecretKey,
-            @Value("${app.cors.allowed-origin-patterns}") String corsOriginPatterns) {
+            @Value("${app.cors.allowed-origin-patterns}") String corsOriginPatterns,
+            @Value("${notification.channel}") String notificationChannel) {
         this.databasePassword = databasePassword;
         this.jwtSecret = jwtSecret;
         this.storageAccessKey = storageAccessKey;
         this.storageSecretKey = storageSecretKey;
         this.corsOriginPatterns = corsOriginPatterns;
+        this.notificationChannel = notificationChannel;
     }
 
     /**
@@ -56,6 +60,11 @@ public class ProductionConfigurationValidator {
                 || corsOriginPatterns.contains("127.0.0.1")
                 || corsOriginPatterns.trim().equals("*")) {
             failures.add("app.cors.allowed-origin-patterns must contain only deployed HTTPS origins");
+        }
+        if (notificationChannel == null || notificationChannel.isBlank()
+                || notificationChannel.trim().equals("log")) {
+            failures.add("notification.channel must use a real delivery channel "
+                    + "(the 'log' channel writes verification codes to the application log)");
         }
         if (!failures.isEmpty()) {
             throw new IllegalStateException("Unsafe production configuration: " + String.join("; ", failures));

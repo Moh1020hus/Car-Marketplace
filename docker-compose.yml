@@ -43,6 +43,9 @@ services:
       JWT_SECRET: ${JWT_SECRET:-change-me-to-a-random-32-byte-minimum-secret-before-deploying}
       # Google Sign-In Web client ID (blank = /api/auth/google returns 503 until set).
       GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      # Verification-code delivery: 'log' prints codes to the app log (dev only).
+      NOTIFICATION_CHANNEL: ${NOTIFICATION_CHANNEL:-log}
+      NOTIFICATION_FROM: ${NOTIFICATION_FROM:-}
       CORS_ALLOWED_ORIGIN_PATTERNS: ${CORS_ALLOWED_ORIGIN_PATTERNS:-http://localhost:*,http://127.0.0.1:*}
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
       RATE_LIMIT_WINDOW: ${RATE_LIMIT_WINDOW:-1m}

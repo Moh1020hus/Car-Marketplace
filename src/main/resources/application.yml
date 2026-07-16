@@ -32,6 +32,13 @@ jwt:
   secret: ${JWT_SECRET:change-me-to-a-random-32-byte-minimum-secret-before-deploying}
   expiration-minutes: ${JWT_EXPIRATION_MINUTES:1440}
 
+notification:
+  # Verification-code delivery channel: 'log' (dev only, writes codes to the app log)
+  # or 'smtp' (requires spring.mail.* connection properties and notification.from).
+  channel: ${NOTIFICATION_CHANNEL:log}
+  from: ${NOTIFICATION_FROM:}
+  code-length: ${NOTIFICATION_CODE_LENGTH:6}
+
 google:
   oauth:
     # The Google Cloud OAuth *Web* client ID. Google Sign-In ID tokens are verified
