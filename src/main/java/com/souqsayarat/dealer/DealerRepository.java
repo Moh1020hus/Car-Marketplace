@@ -1,12 +1,46 @@
 package com.souqsayarat.dealer;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 
 public interface DealerRepository extends JpaRepository<Dealer, Long> {
 
+    /**
+     * Locks a dealer row while enforcing subscription-backed listing quotas.
+     *
+     * @param dealerId dealer identifier
+     * @return locked dealer when present
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT d FROM Dealer d WHERE d.id = :dealerId")
+    Optional<Dealer> findByIdForUpdate(@Param("dealerId") Long dealerId);
+
+    /**
+     * Finds a dealer by email without case sensitivity.
+     *
+     * @param email email to search for
+     * @return matching dealer when present
+     */
     Optional<Dealer> findByEmailIgnoreCase(String email);
 
+    /**
+     * Finds the dealer linked to a stable Google subject identifier.
+     *
+     * @param googleSub Google subject identifier
+     * @return linked dealer when present
+     */
+    Optional<Dealer> findByGoogleSub(String googleSub);
+
+    /**
+     * Checks whether an email is already registered without case sensitivity.
+     *
+     * @param email email to check
+     * @return {@code true} when an account already uses the email
+     */
     boolean existsByEmailIgnoreCase(String email);
 }

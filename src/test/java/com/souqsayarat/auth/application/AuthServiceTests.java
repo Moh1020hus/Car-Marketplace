@@ -1,0 +1,103 @@
+package com.souqsayarat.auth.application;
+
+import com.souqsayarat.auth.application.port.TokenIssuer;
+import com.souqsayarat.auth.application.port.PasswordHasher;
+import com.souqsayarat.dealer.Dealer;
+import com.souqsayarat.dealer.DealerRepository;
+import com.souqsayarat.shared.error.ApplicationException;
+import com.souqsayarat.shared.error.ErrorType;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class AuthServiceTests {
+
+    @Mock
+    private DealerRepository dealerRepository;
+
+    @Mock
+    private PasswordHasher passwordHasher;
+
+    @Mock
+    private TokenIssuer tokenIssuer;
+
+    @Mock
+    private GoogleAuthService googleAuthService;
+
+    private AuthService service;
+
+    /**
+     * Creates a fresh authentication service around Mockito-managed ports before each test.
+     */
+    @BeforeEach
+    void setUp() {
+        service = new AuthService(dealerRepository, passwordHasher, tokenIssuer, googleAuthService);
+    }
+
+    /**
+     * Verifies successful local authentication and application-token issuance.
+     */
+    @Test
+    void logsInLocalDealerAndIssuesApplicationToken() {
+        Dealer dealer = dealer("hash");
+        when(dealerRepository.findByEmailIgnoreCase("dealer@example.com")).thenReturn(Optional.of(dealer));
+        when(passwordHasher.matches("password", "hash")).thenReturn(true);
+        when(tokenIssuer.generateToken(7L, "dealer@example.com")).thenReturn("jwt");
+
+        assertThat(service.login("dealer@example.com", "password")).isEqualTo("jwt");
+    }
+
+    /**
+     * Verifies that accounts without a local password cannot use password authentication.
+     */
+    @Test
+    void rejectsPasswordLoginForGoogleOnlyAccount() {
+        when(dealerRepository.findByEmailIgnoreCase("dealer@example.com"))
+                .thenReturn(Optional.of(dealer(null)));
+
+        assertThatThrownBy(() -> service.login("dealer@example.com", "password"))
+                .isInstanceOfSatisfying(ApplicationException.class,
+                        exception -> assertThat(exception.type()).isEqualTo(ErrorType.UNAUTHORIZED));
+        verifyNoInteractions(passwordHasher, tokenIssuer);
+    }
+
+    /**
+     * Verifies that Google authentication delegates identity rules and returns an application token.
+     */
+    @Test
+    void authenticatesGoogleDealerAndIssuesApplicationToken() {
+        Dealer dealer = dealer(null);
+        when(googleAuthService.authenticate("google-token")).thenReturn(dealer);
+        when(tokenIssuer.generateToken(7L, "dealer@example.com")).thenReturn("jwt");
+
+        AuthService.AuthenticatedDealer result = service.authenticateWithGoogle("google-token");
+
+        assertThat(result.dealer()).isSameAs(dealer);
+        assertThat(result.token()).isEqualTo("jwt");
+    }
+
+    /**
+     * Creates an in-memory dealer fixture for authentication unit tests.
+     *
+     * @param passwordHash password hash, or {@code null} for a Google-only account
+     * @return dealer fixture
+     */
+    private Dealer dealer(String passwordHash) {
+        Dealer dealer = new Dealer();
+        dealer.setId(7L);
+        dealer.setName("Dealer");
+        dealer.setEmail("dealer@example.com");
+        dealer.setPasswordHash(passwordHash);
+        return dealer;
+    }
+}

@@ -17,9 +17,35 @@ spring:
 server:
   port: 8080
 
+app:
+  cors:
+    allowed-origin-patterns: ${CORS_ALLOWED_ORIGIN_PATTERNS:http://localhost:*,http://127.0.0.1:*}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    window: ${RATE_LIMIT_WINDOW:1m}
+    authentication-requests: ${RATE_LIMIT_AUTH_REQUESTS:20}
+    upload-requests: ${RATE_LIMIT_UPLOAD_REQUESTS:30}
+    message-requests: ${RATE_LIMIT_MESSAGE_REQUESTS:60}
+    write-requests: ${RATE_LIMIT_WRITE_REQUESTS:120}
+
 jwt:
   secret: ${JWT_SECRET:change-me-to-a-random-32-byte-minimum-secret-before-deploying}
   expiration-minutes: ${JWT_EXPIRATION_MINUTES:1440}
+
+google:
+  oauth:
+    # The Google Cloud OAuth *Web* client ID. Google Sign-In ID tokens are verified
+    # against this as their audience. Leave blank to disable the /api/auth/google
+    # endpoint (it returns 503 until configured).
+    client-id: ${GOOGLE_OAUTH_CLIENT_ID:}
+
+images:
+  optimization:
+    enabled: ${IMAGE_OPTIMIZATION_ENABLED:true}
+    max-width: ${IMAGE_OPTIMIZATION_MAX_WIDTH:1600}
+    max-height: ${IMAGE_OPTIMIZATION_MAX_HEIGHT:1200}
+    jpeg-quality: ${IMAGE_OPTIMIZATION_JPEG_QUALITY:0.82}
+    max-pixels: ${IMAGE_OPTIMIZATION_MAX_PIXELS:40000000}
 
 storage:
   s3:

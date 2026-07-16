@@ -1,0 +1,68 @@
+# Backend production hardening
+
+## Activate production validation
+
+Set the Spring profile when deploying:
+
+```text
+SPRING_PROFILES_ACTIVE=prod
+```
+
+The application then refuses to start when database, JWT, or object-storage credentials still use local defaults, or when CORS still permits localhost. Local Docker development keeps the `dev` profile.
+
+## Dealer privacy
+
+- `GET /api/dealers/{id}` returns only public marketplace fields: identifier, name, city, subscription tier, and creation timestamp.
+- `GET /api/dealers/me` requires an application JWT and returns the authenticated dealer's private email and phone.
+- Login, registration, and Google authentication continue returning the private dealer response to the account owner.
+
+## API errors and request IDs
+
+Every controller error uses this shape:
+
+```json
+{
+  "code": "VALIDATION_FAILED",
+  "message": "Request validation failed",
+  "fieldErrors": {
+    "email": "must be a well-formed email address"
+  },
+  "timestamp": "2026-01-01T00:00:00Z",
+  "path": "/api/dealers",
+  "requestId": "..."
+}
+```
+
+Clients may send a safe `X-Request-Id`; otherwise the backend generates one and returns it in the response header and error body.
+
+## Rate limiting
+
+The backend applies fixed-window budgets per authenticated dealer and per remote address for anonymous authentication:
+
+| Category | Default per minute |
+| --- | ---: |
+| Authentication and registration | 20 |
+| Image uploads | 30 |
+| Conversation messages | 60 |
+| Other API writes | 120 |
+
+Exhausted budgets return HTTP `429` with `Retry-After`, `X-RateLimit-Limit`, and `X-RateLimit-Remaining`.
+
+The built-in limiter is intentionally dependency-free and process-local. For a deployment with multiple backend replicas, enforce a shared limit at the API gateway or replace the counter store with Redis.
+
+## Data integrity
+
+Migration `V9__production_hardening.sql` adds:
+
+- optimistic version columns for dealers and listings;
+- row locks around subscription and listing-image quota checks;
+- database checks for prices, years, mileage, statuses, message bodies, and search ranges;
+- unique listing image ordering;
+- normalized active-listing search indexes;
+- persisted vehicle-make recommendation signals.
+
+Image uploads also register compensating deletion so object storage does not retain a new object when its metadata transaction rolls back.
+
+## Remaining production roadmap
+
+The next product milestone still requires provider and policy decisions: refresh-token rotation, email verification and password reset delivery, payment/subscription webhooks, moderation, push notifications, and shared distributed rate limiting.

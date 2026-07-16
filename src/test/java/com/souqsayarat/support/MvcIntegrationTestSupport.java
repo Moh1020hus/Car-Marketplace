@@ -1,0 +1,31 @@
+package com.souqsayarat.support;
+
+import com.souqsayarat.auth.infrastructure.security.JwtService;
+import com.souqsayarat.dealer.Dealer;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+@SpringBootTest(properties = "storage.s3.auto-create-bucket=false")
+@AutoConfigureMockMvc
+@Transactional
+public abstract class MvcIntegrationTestSupport {
+
+    @Autowired
+    protected MockMvc mockMvc;
+
+    @Autowired
+    private JwtService jwtService;
+
+    /**
+     * Generates the Authorization header value for a persisted dealer.
+     *
+     * @param dealer authenticated dealer fixture
+     * @return bearer authorization header value
+     */
+    protected String authorizationFor(Dealer dealer) {
+        return "Bearer " + jwtService.generateToken(dealer.getId(), dealer.getEmail());
+    }
+}

@@ -1,34 +1,43 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
-// Android emulator's alias for the host machine's localhost.
-// iOS Simulator can use 'localhost' directly instead.
-const String apiBaseUrl = 'http://10.0.2.2:8080';
+import 'api_exception.dart';
+import 'api_page.dart';
 
-// The backend returns absolute media URLs pointing at localhost, which
-// resolves to the emulator itself rather than the host machine.
+export 'api_exception.dart';
+export 'api_page.dart';
+
+const String apiBaseUrl = String.fromEnvironment(
+  'API_BASE_URL',
+  defaultValue: 'http://10.0.2.2:8080',
+);
+
+final String _apiHost = Uri.parse(apiBaseUrl).host;
+
 String resolveMediaUrl(String url) =>
-    url.replaceFirst('localhost', '10.0.2.2').replaceFirst('127.0.0.1', '10.0.2.2');
-
-class ApiException implements Exception {
-  final int statusCode;
-  final String message;
-
-  ApiException(this.statusCode, this.message);
-
-  @override
-  String toString() => message;
-}
+    url.replaceFirst('localhost', _apiHost).replaceFirst('127.0.0.1', _apiHost);
 
 class ApiClient {
-  ApiClient._();
-  static final ApiClient instance = ApiClient._();
+  ApiClient({
+    http.Client? httpClient,
+    FlutterSecureStorage? storage,
+  })  : _httpClient = httpClient ?? http.Client(),
+        _storage = storage ?? const FlutterSecureStorage();
 
-  final _storage = const FlutterSecureStorage();
+  static final ApiClient instance = ApiClient();
+
   static const _tokenKey = 'auth_token';
+  static const _requestTimeout = Duration(seconds: 20);
+
+  final http.Client _httpClient;
+  final FlutterSecureStorage _storage;
+  final _authStateController = StreamController<bool>.broadcast();
+  final Random _random = Random.secure();
 
   String? _cachedToken;
   int? _cachedDealerId;
@@ -39,24 +48,27 @@ class ApiClient {
 
   Future<int?> get dealerId async {
     if (_cachedDealerId != null) return _cachedDealerId;
-    final t = await token;
-    if (t == null) return null;
-    _cachedDealerId = _decodeDealerId(t);
+    final currentToken = await token;
+    if (currentToken == null) return null;
+    _cachedDealerId = _decodeDealerId(currentToken);
     return _cachedDealerId;
   }
 
   Future<bool> get isLoggedIn async => (await token) != null;
+  Stream<bool> get authStateChanges => _authStateController.stream;
 
   Future<void> saveToken(String token) async {
     _cachedToken = token;
     _cachedDealerId = _decodeDealerId(token);
     await _storage.write(key: _tokenKey, value: token);
+    _authStateController.add(true);
   }
 
   Future<void> clearToken() async {
     _cachedToken = null;
     _cachedDealerId = null;
     await _storage.delete(key: _tokenKey);
+    _authStateController.add(false);
   }
 
   int? _decodeDealerId(String jwt) {
@@ -71,11 +83,18 @@ class ApiClient {
   }
 
   Future<Map<String, String>> _headers({bool json = false}) async {
-    final t = await token;
+    final currentToken = await token;
     return {
       if (json) 'Content-Type': 'application/json',
-      if (t != null) 'Authorization': 'Bearer $t',
+      if (currentToken != null) 'Authorization': 'Bearer $currentToken',
+      'X-Request-Id': _newRequestId(),
     };
+  }
+
+  String _newRequestId() {
+    final timestamp = DateTime.now().microsecondsSinceEpoch;
+    final suffix = _random.nextInt(0x7fffffff).toRadixString(16);
+    return 'mobile-$timestamp-$suffix';
   }
 
   Uri _uri(String path, [Map<String, dynamic>? query]) {
@@ -86,65 +105,86 @@ class ApiClient {
   }
 
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) async {
-    final response = await http.get(_uri(path, query), headers: await _headers());
+    final response = await _httpClient
+        .get(_uri(path, query), headers: await _headers())
+        .timeout(_requestTimeout);
     return _handle(response);
+  }
+
+  Future<ApiPage<T>> getPage<T>(
+    String path, {
+    Map<String, dynamic>? query,
+    required T Function(Object? json) decodeItem,
+  }) async {
+    final body = await get(path, query: query);
+    if (body is! Map<String, dynamic>) {
+      throw const FormatException('Expected a paginated API response');
+    }
+    return ApiPage.fromJson(body, decodeItem);
   }
 
   Future<dynamic> post(String path, {Object? body}) async {
-    final response = await http.post(
-      _uri(path),
-      headers: await _headers(json: true),
-      body: body == null ? null : jsonEncode(body),
-    );
+    final response = await _httpClient
+        .post(
+          _uri(path),
+          headers: await _headers(json: true),
+          body: body == null ? null : jsonEncode(body),
+        )
+        .timeout(_requestTimeout);
     return _handle(response);
   }
 
-  Future<dynamic> uploadFile(
+  Future<dynamic> uploadBytes(
     String path, {
     required String fieldName,
-    required String filePath,
+    required List<int> bytes,
+    required String fileName,
     String contentType = 'image/jpeg',
   }) async {
     final request = http.MultipartRequest('POST', _uri(path));
     request.headers.addAll(await _headers());
-    request.files.add(await http.MultipartFile.fromPath(
+    request.files.add(http.MultipartFile.fromBytes(
       fieldName,
-      filePath,
+      bytes,
+      filename: fileName,
       contentType: MediaType.parse(contentType),
     ));
-    final streamed = await request.send();
+    final streamed =
+        await _httpClient.send(request).timeout(const Duration(seconds: 60));
     final response = await http.Response.fromStream(streamed);
     return _handle(response);
   }
 
   Future<dynamic> put(String path, {Object? body}) async {
-    final response = await http.put(
-      _uri(path),
-      headers: await _headers(json: true),
-      body: body == null ? null : jsonEncode(body),
-    );
+    final response = await _httpClient
+        .put(
+          _uri(path),
+          headers: await _headers(json: true),
+          body: body == null ? null : jsonEncode(body),
+        )
+        .timeout(_requestTimeout);
     return _handle(response);
   }
 
   Future<dynamic> delete(String path) async {
-    final response = await http.delete(_uri(path), headers: await _headers());
+    final response = await _httpClient
+        .delete(_uri(path), headers: await _headers())
+        .timeout(_requestTimeout);
     return _handle(response);
   }
 
-  dynamic _handle(http.Response response) {
+  Future<dynamic> _handle(http.Response response) async {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       if (response.body.isEmpty) return null;
       return jsonDecode(response.body);
     }
-    String message = 'Request failed (${response.statusCode})';
-    try {
-      final decoded = jsonDecode(response.body);
-      if (decoded is Map && decoded['message'] != null) {
-        message = decoded['message'].toString();
-      }
-    } catch (_) {
-      // Response body wasn't JSON; fall back to the generic message above.
+    if (response.statusCode == 401 && await isLoggedIn) {
+      await clearToken();
     }
-    throw ApiException(response.statusCode, message);
+    throw ApiException.fromResponse(
+      statusCode: response.statusCode,
+      body: response.body,
+      headers: response.headers,
+    );
   }
 }

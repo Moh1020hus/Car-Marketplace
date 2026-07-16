@@ -2,8 +2,8 @@ class Dealer {
   final int id;
   final String name;
   final String email;
-  final String phone;
-  final String city;
+  final String? phone;
+  final String? city;
   final String subscriptionTier;
   final DateTime createdAt;
 
@@ -19,11 +19,11 @@ class Dealer {
 
   factory Dealer.fromJson(Map<String, dynamic> json) {
     return Dealer(
-      id: json['id'] as int,
+      id: (json['id'] as num).toInt(),
       name: json['name'] as String,
       email: json['email'] as String,
-      phone: json['phone'] as String,
-      city: json['city'] as String,
+      phone: json['phone'] as String?,
+      city: json['city'] as String?,
       subscriptionTier: json['subscriptionTier'] as String,
       createdAt: DateTime.parse(json['createdAt'] as String),
     );
@@ -34,4 +34,10 @@ class Dealer {
         'BASIC' => 30,
         _ => -1, // PREMIUM: unlimited
       };
+
+  bool get needsProfileCompletion =>
+      phone == null ||
+      phone!.trim().isEmpty ||
+      city == null ||
+      city!.trim().isEmpty;
 }

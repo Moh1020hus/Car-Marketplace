@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
+import '../../auth/auth_service.dart';
+import '../../l10n/api_error_messages.dart';
+import '../../l10n/arabic_labels.dart';
 import '../../models/dealer.dart';
+import '../../theme.dart';
+import '../../widgets/liquid_glass.dart';
+import '../auth/complete_profile_screen.dart';
 import '../auth/login_screen.dart';
 import '../messages/inbox_screen.dart';
 import 'my_listings_screen.dart';
@@ -23,59 +29,89 @@ class _AccountTabState extends State<AccountTab> {
   }
 
   Future<(Dealer, int)?> _load() async {
-    final id = await ApiClient.instance.dealerId;
-    if (id == null) return null;
-    final dealerJson = await ApiClient.instance.get('/api/dealers/$id');
-    final dealer = Dealer.fromJson(dealerJson as Map<String, dynamic>);
+    final dealer = await AuthService.instance.refreshProfile();
+    if (dealer == null) return null;
 
-    final listingsJson = await ApiClient.instance.get('/api/listings/mine', query: {'size': 100});
-    final content = (listingsJson as Map<String, dynamic>)['content'] as List<dynamic>;
-    final activeCount = content.where((item) => (item as Map<String, dynamic>)['status'] == 'ACTIVE').length;
+    var pageNumber = 0;
+    var activeCount = 0;
+    ApiPage<Map<String, dynamic>> page;
+    do {
+      page = await ApiClient.instance.getPage<Map<String, dynamic>>(
+        '/api/listings/mine',
+        query: {'page': pageNumber, 'size': 100},
+        decodeItem: (item) => item as Map<String, dynamic>,
+      );
+      activeCount +=
+          page.content.where((item) => item['status'] == 'ACTIVE').length;
+      pageNumber++;
+    } while (page.hasNext);
 
     return (dealer, activeCount);
   }
 
-  void _refresh() => setState(() {
-        _future = _load();
-      });
+  Future<void> _refresh() async {
+    setState(() {
+      _future = _load();
+    });
+    await _future;
+  }
 
   Future<void> _logout() async {
-    await ApiClient.instance.clearToken();
-    _refresh();
+    await AuthService.instance.signOut();
+  }
+
+  Future<void> _completeProfile(Dealer dealer) async {
+    final completed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => CompleteProfileScreen(dealer: dealer),
+      ),
+    );
+    if (completed == true && mounted) _refresh();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Account')),
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(title: const Text('الحساب')),
       body: FutureBuilder<(Dealer, int)?>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
+          if (snapshot.hasError) {
+            final error = snapshot.error!;
+            final reference = apiErrorReference(error);
+            return LiquidEmptyState(
+              icon: Icons.cloud_off_rounded,
+              title: localizedApiError(error),
+              message: reference ?? 'اسحب للأسفل أو اضغط للمحاولة مجدداً.',
+              action: FilledButton.icon(
+                onPressed: _refresh,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('إعادة المحاولة'),
+              ),
+            );
+          }
           final data = snapshot.data;
           if (data == null) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.person_outline, size: 48, color: Theme.of(context).colorScheme.outline),
-                    const SizedBox(height: 12),
-                    const Text('Log in to manage your account', textAlign: TextAlign.center),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: () async {
-                        final loggedIn = await Navigator.of(context).push<bool>(
-                          MaterialPageRoute(builder: (_) => const LoginScreen()),
-                        );
-                        if (loggedIn == true) _refresh();
-                      },
-                      child: const Text('Log in'),
-                    ),
-                  ],
+            return LiquidEmptyState(
+              icon: Icons.person_rounded,
+              title: 'سوقك الخاص بتجربة مخصصة',
+              message:
+                  'سجّل الدخول لإدارة إعلاناتك ورسائلك وسياراتك المفضلة وملف البائع.',
+              action: SizedBox(
+                width: 220,
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.login_rounded),
+                  label: const Text('تسجيل الدخول'),
+                  onPressed: () async {
+                    final loggedIn = await Navigator.of(context).push<bool>(
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    );
+                    if (loggedIn == true && mounted) _refresh();
+                  },
                 ),
               ),
             );
@@ -83,84 +119,149 @@ class _AccountTabState extends State<AccountTab> {
 
           final (dealer, activeCount) = data;
           final unlimited = dealer.maxActiveListings < 0;
-          final quotaRatio = unlimited ? 0.0 : (activeCount / dealer.maxActiveListings).clamp(0, 1).toDouble();
+          final quotaRatio = unlimited
+              ? 0.0
+              : (activeCount / dealer.maxActiveListings).clamp(0, 1).toDouble();
+          final city = dealer.city?.trim();
+          final phone = dealer.phone?.trim();
+          final contactDetails = [
+            if (city != null && city.isNotEmpty) city,
+            if (phone != null && phone.isNotEmpty) phone,
+          ].join(' • ');
 
           return RefreshIndicator(
-            onRefresh: () async => _refresh(),
+            onRefresh: _refresh,
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 116),
               children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 28,
-                          child: Text(
-                            dealer.name.isNotEmpty ? dealer.name[0].toUpperCase() : '?',
-                            style: const TextStyle(fontSize: 22),
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(dealer.name, style: Theme.of(context).textTheme.titleMedium),
-                              Text(dealer.email, style: Theme.of(context).textTheme.bodySmall),
-                              Text('${dealer.city} · ${dealer.phone}',
-                                  style: Theme.of(context).textTheme.bodySmall),
+                LiquidGlass(
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 60,
+                        height: 60,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              AppColors.cyan,
+                              AppColors.blue,
+                              AppColors.violet,
                             ],
                           ),
                         ),
-                        Chip(label: Text(dealer.subscriptionTier)),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Active listings', style: Theme.of(context).textTheme.titleSmall),
-                        const SizedBox(height: 8),
-                        Text(
-                          unlimited ? '$activeCount used · unlimited' : '$activeCount / ${dealer.maxActiveListings} used',
-                        ),
-                        if (!unlimited) ...[
-                          const SizedBox(height: 8),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: LinearProgressIndicator(value: quotaRatio, minHeight: 8),
+                        alignment: Alignment.center,
+                        child: Text(
+                          dealer.name.isNotEmpty
+                              ? dealer.name[0].toUpperCase()
+                              : '?',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
                           ),
-                        ],
-                      ],
-                    ),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(dealer.name,
+                                style: Theme.of(context).textTheme.titleMedium),
+                            Text(dealer.email,
+                                style: Theme.of(context).textTheme.bodySmall),
+                            Text(
+                              contactDetails.isEmpty
+                                  ? 'بيانات الملف غير مكتملة'
+                                  : contactDetails,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Chip(
+                        label: Text(
+                          subscriptionTierLabel(dealer.subscriptionTier),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 12),
-                Card(
+                if (dealer.needsProfileCompletion) ...[
+                  LiquidGlass(
+                    tint: AppColors.blue,
+                    opacity: 0.12,
+                    padding: EdgeInsets.zero,
+                    child: ListTile(
+                      leading: const Icon(Icons.contact_phone_rounded,
+                          color: AppColors.blue),
+                      title: const Text('إكمال ملف البائع'),
+                      subtitle: const Text(
+                        'أضف رقم الهاتف والمدينة قبل نشر أي إعلان.',
+                      ),
+                      trailing: const Icon(Icons.chevron_left_rounded),
+                      onTap: () => _completeProfile(dealer),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                LiquidGlass(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('الإعلانات النشطة',
+                          style: Theme.of(context).textTheme.titleSmall),
+                      const SizedBox(height: 8),
+                      Text(
+                        unlimited
+                            ? '$activeCount مستخدم • غير محدود'
+                            : 'تم استخدام $activeCount من ${dealer.maxActiveListings}',
+                      ),
+                      if (!unlimited) ...[
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: LinearProgressIndicator(
+                            value: quotaRatio,
+                            minHeight: 9,
+                            backgroundColor: AppColors.blue.withOpacity(0.12),
+                            color: AppColors.blue,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                LiquidGlass(
+                  padding: EdgeInsets.zero,
                   child: Column(
                     children: [
                       ListTile(
-                        leading: const Icon(Icons.list_alt),
-                        title: const Text('My Listings'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const MyListingsScreen()),
-                        ).then((_) => _refresh()),
+                        leading: const Icon(Icons.view_list_rounded,
+                            color: AppColors.blue),
+                        title: const Text('إعلاناتي'),
+                        trailing: const Icon(Icons.chevron_left_rounded),
+                        onTap: () => Navigator.of(context)
+                            .push(
+                              MaterialPageRoute(
+                                  builder: (_) => const MyListingsScreen()),
+                            )
+                            .then((_) => _refresh()),
                       ),
                       const Divider(height: 1),
                       ListTile(
-                        leading: const Icon(Icons.chat_bubble_outline),
-                        title: const Text('Inbox'),
-                        trailing: const Icon(Icons.chevron_right),
+                        leading: const Icon(Icons.chat_bubble_rounded,
+                            color: AppColors.cyan),
+                        title: const Text('الرسائل'),
+                        trailing: const Icon(Icons.chevron_left_rounded),
                         onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const InboxScreen()),
+                          MaterialPageRoute(
+                              builder: (_) => const InboxScreen()),
                         ),
                       ),
                     ],
@@ -169,8 +270,8 @@ class _AccountTabState extends State<AccountTab> {
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: _logout,
-                  icon: const Icon(Icons.logout),
-                  label: const Text('Log out'),
+                  icon: const Icon(Icons.logout_rounded),
+                  label: const Text('تسجيل الخروج'),
                 ),
               ],
             ),

@@ -18,20 +18,35 @@ public class Dealer {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Version
+    @Column(nullable = false)
+    private long version;
+
     @Column(nullable = false, length = 200)
     private String name;
 
     @Column(nullable = false, length = 255)
     private String email;
 
-    @Column(name = "password_hash", nullable = false, length = 100)
+    // Nullable: Google-authenticated accounts have no local password.
+    @Column(name = "password_hash", length = 100)
     private String passwordHash;
 
-    @Column(nullable = false, length = 30)
+    // Nullable for Google accounts; collected later (e.g. when posting a listing).
+    @Column(length = 30)
     private String phone;
 
-    @Column(nullable = false, length = 100)
+    // Nullable for Google accounts; collected later.
+    @Column(length = 100)
     private String city;
+
+    // Google's stable user id (the ID token "sub"). Null for local accounts. Unique.
+    @Column(name = "google_sub", length = 255)
+    private String googleSub;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "auth_provider", nullable = false, length = 20)
+    private AuthProvider authProvider = AuthProvider.LOCAL;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "subscription_tier", nullable = false, length = 20)

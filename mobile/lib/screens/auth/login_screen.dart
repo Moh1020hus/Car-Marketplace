@@ -1,6 +1,16 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../api/api_client.dart';
+import '../../auth/auth_service.dart';
+import '../../auth/google_sign_in_button_stub.dart'
+    if (dart.library.html) '../../auth/google_sign_in_button_web.dart';
+import '../../l10n/api_error_messages.dart';
+import '../../models/dealer.dart';
+import 'complete_profile_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -14,11 +24,29 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  StreamSubscription<GoogleSignInAccount?>? _googleAccountSubscription;
   bool _busy = false;
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) {
+      _googleAccountSubscription =
+          AuthService.instance.googleAccountChanges.listen(
+        (account) {
+          if (account != null) {
+            unawaited(_handleGoogleWebAccount(account));
+          }
+        },
+        onError: _showGoogleError,
+      );
+    }
+  }
+
+  @override
   void dispose() {
+    _googleAccountSubscription?.cancel();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -35,19 +63,81 @@ class _LoginScreenState extends State<LoginScreen> {
         'email': _emailController.text.trim(),
         'password': _passwordController.text,
       });
-      await ApiClient.instance.saveToken((body as Map<String, dynamic>)['token'] as String);
+      await ApiClient.instance
+          .saveToken((body as Map<String, dynamic>)['token'] as String);
+      await AuthService.instance.refreshProfile();
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
-      setState(() => _error = '$e');
+      setState(() => _error = localizedApiErrorWithReference(e));
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _signInWithGoogle() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final dealer = await AuthService.instance.signInWithGoogle();
+      if (!mounted || dealer == null) return;
+      await _completeGoogleSignIn(dealer);
+    } catch (error) {
+      _showGoogleError(error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _handleGoogleWebAccount(GoogleSignInAccount account) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final dealer = await AuthService.instance.exchangeGoogleAccount(account);
+      if (mounted) await _completeGoogleSignIn(dealer);
+    } catch (error) {
+      _showGoogleError(error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _completeGoogleSignIn(Dealer dealer) async {
+    if (dealer.needsProfileCompletion) {
+      final completed = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => CompleteProfileScreen(dealer: dealer),
+        ),
+      );
+      if (completed != true) {
+        await AuthService.instance.signOut();
+        return;
+      }
+    }
+
+    if (mounted) Navigator.of(context).pop(true);
+  }
+
+  void _showGoogleError(Object error) {
+    if (!mounted) return;
+    if (error is ApiException && error.statusCode == 409) {
+      setState(() {
+        _error =
+            'هذا البريد مرتبط مسبقاً بحساب يستخدم كلمة مرور. سجّل الدخول بكلمة المرور.';
+      });
+    } else {
+      setState(() => _error = localizedApiErrorWithReference(error));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Log in')),
+      appBar: AppBar(title: const Text('تسجيل الدخول')),
       body: Padding(
         padding: const EdgeInsets.all(24),
         child: Form(
@@ -55,33 +145,67 @@ class _LoginScreenState extends State<LoginScreen> {
           child: ListView(
             children: [
               const SizedBox(height: 16),
-              Text('Welcome back', style: Theme.of(context).textTheme.headlineSmall),
+              Text('مرحباً بعودتك',
+                  style: Theme.of(context).textTheme.headlineSmall),
               const SizedBox(height: 24),
               TextFormField(
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(labelText: 'Email'),
-                validator: (v) => (v == null || v.isEmpty) ? 'Required' : null,
+                decoration:
+                    const InputDecoration(labelText: 'البريد الإلكتروني'),
+                validator: (v) => (v == null || v.isEmpty) ? 'مطلوب' : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _passwordController,
                 obscureText: true,
-                decoration: const InputDecoration(labelText: 'Password'),
-                validator: (v) => (v == null || v.isEmpty) ? 'Required' : null,
+                decoration: const InputDecoration(labelText: 'كلمة المرور'),
+                validator: (v) => (v == null || v.isEmpty) ? 'مطلوب' : null,
               ),
               if (_error != null) ...[
                 const SizedBox(height: 12),
-                Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                Text(_error!,
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error)),
               ],
               const SizedBox(height: 20),
               FilledButton(
                 onPressed: _busy ? null : _submit,
                 child: _busy
                     ? const SizedBox(
-                        width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Log in'),
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('تسجيل الدخول'),
               ),
+              const SizedBox(height: 16),
+              const Row(
+                children: [
+                  Expanded(child: Divider()),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12),
+                    child: Text('أو'),
+                  ),
+                  Expanded(child: Divider()),
+                ],
+              ),
+              const SizedBox(height: 16),
+              if (kIsWeb)
+                Center(
+                  child: IgnorePointer(
+                    ignoring: _busy,
+                    child: buildGoogleSignInButton(),
+                  ),
+                )
+              else
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _signInWithGoogle,
+                  icon: const Text(
+                    'G',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  label: const Text('المتابعة باستخدام Google'),
+                ),
               const SizedBox(height: 12),
               TextButton(
                 onPressed: () async {
@@ -92,7 +216,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     Navigator.of(context).pop(true);
                   }
                 },
-                child: const Text("Don't have an account? Register"),
+                child: const Text('ليس لديك حساب؟ أنشئ حساباً'),
               ),
             ],
           ),

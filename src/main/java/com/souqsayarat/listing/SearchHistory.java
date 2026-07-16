@@ -27,6 +27,9 @@ public class SearchHistory {
     @Column(length = 100)
     private String city;
 
+    @Column(length = 100)
+    private String make;
+
     @Column(name = "min_price", precision = 12, scale = 2)
     private BigDecimal minPrice;
 

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
+import '../../auth/auth_service.dart';
+import '../../l10n/api_error_messages.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -43,10 +45,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'phone': _phoneController.text.trim(),
         'city': _cityController.text.trim(),
       });
-      await ApiClient.instance.saveToken((body as Map<String, dynamic>)['token'] as String);
+      await ApiClient.instance
+          .saveToken((body as Map<String, dynamic>)['token'] as String);
+      await AuthService.instance.refreshProfile();
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
-      setState(() => _error = '$e');
+      setState(() => _error = localizedApiErrorWithReference(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -55,7 +59,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Create account')),
+      appBar: AppBar(title: const Text('إنشاء حساب')),
       body: Padding(
         padding: const EdgeInsets.all(24),
         child: Form(
@@ -64,47 +68,56 @@ class _RegisterScreenState extends State<RegisterScreen> {
             children: [
               TextFormField(
                 controller: _nameController,
-                decoration: const InputDecoration(labelText: 'Full name'),
-                validator: (v) => (v == null || v.isEmpty) ? 'Required' : null,
+                decoration: const InputDecoration(labelText: 'الاسم الكامل'),
+                validator: (v) => (v == null || v.isEmpty) ? 'مطلوب' : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(labelText: 'Email'),
-                validator: (v) => (v == null || v.isEmpty) ? 'Required' : null,
+                decoration:
+                    const InputDecoration(labelText: 'البريد الإلكتروني'),
+                validator: (v) => (v == null || v.isEmpty) ? 'مطلوب' : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _passwordController,
                 obscureText: true,
-                decoration: const InputDecoration(labelText: 'Password (min 8 chars)'),
-                validator: (v) => (v == null || v.length < 8) ? 'Min 8 characters' : null,
+                decoration: const InputDecoration(
+                  labelText: 'كلمة المرور (8 أحرف على الأقل)',
+                ),
+                validator: (v) => (v == null || v.length < 8)
+                    ? 'أدخل 8 أحرف على الأقل'
+                    : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Phone'),
-                validator: (v) => (v == null || v.isEmpty) ? 'Required' : null,
+                decoration: const InputDecoration(labelText: 'رقم الهاتف'),
+                validator: (v) => (v == null || v.isEmpty) ? 'مطلوب' : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _cityController,
-                decoration: const InputDecoration(labelText: 'City'),
-                validator: (v) => (v == null || v.isEmpty) ? 'Required' : null,
+                decoration: const InputDecoration(labelText: 'المدينة'),
+                validator: (v) => (v == null || v.isEmpty) ? 'مطلوب' : null,
               ),
               if (_error != null) ...[
                 const SizedBox(height: 12),
-                Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                Text(_error!,
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error)),
               ],
               const SizedBox(height: 20),
               FilledButton(
                 onPressed: _busy ? null : _submit,
                 child: _busy
                     ? const SizedBox(
-                        width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Create account'),
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('إنشاء الحساب'),
               ),
             ],
           ),

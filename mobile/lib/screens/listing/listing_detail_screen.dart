@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
-
 import '../../api/api_client.dart';
-import '../../models/dealer.dart';
+import '../../l10n/api_error_messages.dart';
+import '../../l10n/arabic_labels.dart';
 import '../../models/listing.dart';
+import '../../models/public_dealer.dart';
+import '../../saved/saved_listings_service.dart';
 import '../../models/vehicle_options.dart';
 import '../../widgets/listing_card.dart';
 
@@ -19,7 +20,7 @@ class ListingDetailScreen extends StatefulWidget {
 class _ListingDetailData {
   final ListingDetail detail;
   final List<ListingImage> images;
-  final Dealer seller;
+  final PublicDealer seller;
   final List<Listing> similar;
 
   _ListingDetailData({
@@ -50,28 +51,31 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
   }
 
   Future<_ListingDetailData> _fetchDetail() async {
-    final detailJson = await ApiClient.instance.get('/api/listings/${widget.listingId}');
+    final detailJson =
+        await ApiClient.instance.get('/api/listings/${widget.listingId}');
     final detail = ListingDetail.fromJson(detailJson as Map<String, dynamic>);
 
-    final imagesJson = await ApiClient.instance.get('/api/listings/${widget.listingId}/images');
+    final imagesJson = await ApiClient.instance
+        .get('/api/listings/${widget.listingId}/images');
     final images = (imagesJson as List<dynamic>)
         .map((item) => ListingImage.fromJson(item as Map<String, dynamic>))
         .toList();
 
-    final dealerJson = await ApiClient.instance.get('/api/dealers/${detail.dealerId}');
-    final seller = Dealer.fromJson(dealerJson as Map<String, dynamic>);
+    final dealerJson =
+        await ApiClient.instance.get('/api/dealers/${detail.dealerId}');
+    final seller = PublicDealer.fromJson(dealerJson as Map<String, dynamic>);
 
-    final similarJson = await ApiClient.instance.get('/api/listings', query: {
-      'make': detail.make,
-      'size': 8,
-    });
-    final similarContent = (similarJson as Map<String, dynamic>)['content'] as List<dynamic>;
-    final similar = similarContent
-        .map((item) => Listing.fromJson(item as Map<String, dynamic>))
+    final similarPage = await ApiClient.instance.getPage<Listing>(
+      '/api/listings',
+      query: {'make': detail.make, 'size': 8},
+      decodeItem: (item) => Listing.fromJson(item as Map<String, dynamic>),
+    );
+    final similar = similarPage.content
         .where((listing) => listing.id != detail.id)
         .toList();
 
-    return _ListingDetailData(detail: detail, images: images, seller: seller, similar: similar);
+    return _ListingDetailData(
+        detail: detail, images: images, seller: seller, similar: similar);
   }
 
   Future<void> _toggleSave() async {
@@ -82,14 +86,16 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
     setState(() => _busy = true);
     try {
       if (_saved) {
-        await ApiClient.instance.delete('/api/saved-listings/${widget.listingId}');
+        await SavedListingsService.instance.unsave(widget.listingId);
       } else {
-        await ApiClient.instance.post('/api/saved-listings/${widget.listingId}');
+        await SavedListingsService.instance.save(widget.listingId);
       }
       setState(() => _saved = !_saved);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(localizedApiErrorWithReference(e))),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -110,33 +116,25 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Message sent — check your Inbox')),
+          const SnackBar(content: Text('تم إرسال الرسالة، راجع صندوق الرسائل')),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
-      }
-    }
-  }
-
-  Future<void> _callSeller(String phone) async {
-    final uri = Uri(scheme: 'tel', path: phone);
-    if (!await launchUrl(uri)) {
-      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not start a call to $phone')),
+          SnackBar(content: Text(localizedApiErrorWithReference(e))),
         );
       }
     }
   }
 
   Future<String?> _askMessage() {
-    final controller = TextEditingController(text: "Hi, is this still available?");
+    final controller =
+        TextEditingController(text: 'مرحباً، هل ما زالت السيارة متاحة؟');
     return showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Message the dealer'),
+        title: const Text('مراسلة البائع'),
         content: TextField(
           controller: controller,
           maxLines: 3,
@@ -146,11 +144,11 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: const Text('إلغاء'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: const Text('Send'),
+            child: const Text('إرسال'),
           ),
         ],
       ),
@@ -159,14 +157,16 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
 
   void _promptLogin() {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Log in from the Account tab first')),
+      const SnackBar(
+        content: Text('سجّل الدخول أولاً من تبويب الحساب'),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Listing details')),
+      appBar: AppBar(title: const Text('تفاصيل الإعلان')),
       body: FutureBuilder<_ListingDetailData>(
         future: _detailFuture,
         builder: (context, snapshot) {
@@ -174,10 +174,27 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
+            final error = snapshot.error!;
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text('Could not load listing:\n${snapshot.error}'),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      localizedApiErrorWithReference(error),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: () => setState(() {
+                        _detailFuture = _fetchDetail();
+                      }),
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('إعادة المحاولة'),
+                    ),
+                  ],
+                ),
               ),
             );
           }
@@ -199,17 +216,22 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                             Expanded(
                               child: Text(
                                 '${detail.year} ${detail.make} ${detail.model}',
-                                style: Theme.of(context).textTheme.headlineSmall,
+                                style:
+                                    Theme.of(context).textTheme.headlineSmall,
                               ),
                             ),
                             if (detail.boosted)
-                              const Icon(Icons.bolt, color: Colors.amber, size: 26),
+                              const Icon(Icons.bolt,
+                                  color: Colors.amber, size: 26),
                           ],
                         ),
                         const SizedBox(height: 8),
                         Text(
                           '\$${detail.priceUsd}',
-                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineMedium
+                              ?.copyWith(
                                 fontWeight: FontWeight.w800,
                                 color: Theme.of(context).colorScheme.primary,
                               ),
@@ -218,14 +240,17 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                         Row(
                           children: [
                             Icon(Icons.location_on_outlined,
-                                size: 18, color: Theme.of(context).colorScheme.outline),
+                                size: 18,
+                                color: Theme.of(context).colorScheme.outline),
                             const SizedBox(width: 4),
-                            Text(detail.city, style: Theme.of(context).textTheme.bodyMedium),
+                            Text(detail.city,
+                                style: Theme.of(context).textTheme.bodyMedium),
                             const SizedBox(width: 12),
                             Chip(
-                              label: Text(detail.status),
+                              label: Text(listingStatusLabel(detail.status)),
                               visualDensity: VisualDensity.compact,
-                              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
                             ),
                           ],
                         ),
@@ -237,21 +262,23 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                     child: Divider(height: 1),
                   ),
                   _buildQuickSpecs(detail),
-                  if (detail.description != null && detail.description!.isNotEmpty)
+                  if (detail.description != null &&
+                      detail.description!.isNotEmpty)
                     _Section(
                       icon: Icons.notes,
-                      title: 'Vehicle description',
-                      child: Text(detail.description!, style: Theme.of(context).textTheme.bodyLarge),
+                      title: 'وصف السيارة',
+                      child: Text(detail.description!,
+                          style: Theme.of(context).textTheme.bodyLarge),
                     ),
                   _Section(
                     icon: Icons.storefront_outlined,
-                    title: 'Seller',
-                    child: _SellerCard(seller: data.seller, onCall: _callSeller),
+                    title: 'البائع',
+                    child: _SellerCard(seller: data.seller),
                   ),
                   if (data.similar.isNotEmpty)
                     _Section(
                       icon: Icons.directions_car_outlined,
-                      title: 'Similar vehicles',
+                      title: 'سيارات مشابهة',
                       padHorizontal: false,
                       child: SizedBox(
                         height: 190,
@@ -259,7 +286,8 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                           scrollDirection: Axis.horizontal,
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           itemCount: data.similar.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 10),
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(width: 10),
                           itemBuilder: (context, index) {
                             final listing = data.similar[index];
                             return SizedBox(
@@ -269,7 +297,8 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                                 onTap: () {
                                   Navigator.of(context).pushReplacement(
                                     MaterialPageRoute(
-                                      builder: (_) => ListingDetailScreen(listingId: listing.id),
+                                      builder: (_) => ListingDetailScreen(
+                                          listingId: listing.id),
                                     ),
                                   );
                                 },
@@ -289,14 +318,15 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                   children: [
                     IconButton.filledTonal(
                       onPressed: _busy ? null : _toggleSave,
-                      icon: Icon(_saved ? Icons.favorite : Icons.favorite_border),
+                      icon:
+                          Icon(_saved ? Icons.favorite : Icons.favorite_border),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: FilledButton.icon(
                         onPressed: _contactDealer,
                         icon: const Icon(Icons.chat_bubble_outline),
-                        label: const Text('Contact dealer'),
+                        label: const Text('مراسلة البائع'),
                       ),
                     ),
                   ],
@@ -331,7 +361,8 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
               width: double.infinity,
               errorBuilder: (context, error, stackTrace) => Container(
                 color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                child: const Center(child: Icon(Icons.broken_image_outlined, size: 48)),
+                child: const Center(
+                    child: Icon(Icons.broken_image_outlined, size: 48)),
               ),
             ),
           ),
@@ -340,7 +371,8 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
               right: 12,
               bottom: 12,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: Colors.black54,
                   borderRadius: BorderRadius.circular(12),
@@ -358,12 +390,29 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
 
   Widget _buildQuickSpecs(ListingDetail detail) {
     final specs = <(IconData, String, String)>[
-      if (detail.mileageKm != null) (Icons.speed, 'Mileage', '${detail.mileageKm} km'),
-      (Icons.calendar_today_outlined, 'Year', '${detail.year}'),
-      if (detail.fuelType != null) (Icons.local_gas_station_outlined, 'Fuel type', titleCase(detail.fuelType!)),
-      if (detail.transmission != null) (Icons.settings_outlined, 'Transmission', titleCase(detail.transmission!)),
-      if (detail.bodyType != null) (Icons.directions_car_outlined, 'Body type', titleCase(detail.bodyType!)),
-      if (detail.condition != null) (Icons.verified_outlined, 'Condition', titleCase(detail.condition!)),
+      if (detail.mileageKm != null)
+        (Icons.speed, 'المسافة المقطوعة', '${detail.mileageKm} كم'),
+      (Icons.calendar_today_outlined, 'سنة الصنع', '${detail.year}'),
+      if (detail.fuelType != null)
+        (
+          Icons.local_gas_station_outlined,
+          'نوع الوقود',
+          titleCase(detail.fuelType!)
+        ),
+      if (detail.transmission != null)
+        (
+          Icons.settings_outlined,
+          'ناقل الحركة',
+          titleCase(detail.transmission!)
+        ),
+      if (detail.bodyType != null)
+        (
+          Icons.directions_car_outlined,
+          'نوع الهيكل',
+          titleCase(detail.bodyType!)
+        ),
+      if (detail.condition != null)
+        (Icons.verified_outlined, 'الحالة', titleCase(detail.condition!)),
     ];
     if (specs.isEmpty) return const SizedBox.shrink();
 
@@ -377,7 +426,8 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
         mainAxisSpacing: 4,
         crossAxisSpacing: 4,
         children: [
-          for (final (icon, label, value) in specs) _SpecTile(icon: icon, label: label, value: value),
+          for (final (icon, label, value) in specs)
+            _SpecTile(icon: icon, label: label, value: value),
         ],
       ),
     );
@@ -389,7 +439,8 @@ class _SpecTile extends StatelessWidget {
   final String label;
   final String value;
 
-  const _SpecTile({required this.icon, required this.label, required this.value});
+  const _SpecTile(
+      {required this.icon, required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
@@ -403,7 +454,11 @@ class _SpecTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(label, style: Theme.of(context).textTheme.bodySmall),
-              Text(value, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+              Text(value,
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodyMedium
+                      ?.copyWith(fontWeight: FontWeight.w600)),
             ],
           ),
         ),
@@ -436,7 +491,8 @@ class _Section extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
             child: Row(
               children: [
-                Icon(icon, size: 20, color: Theme.of(context).colorScheme.outline),
+                Icon(icon,
+                    size: 20, color: Theme.of(context).colorScheme.outline),
                 const SizedBox(width: 8),
                 Text(title, style: Theme.of(context).textTheme.titleMedium),
               ],
@@ -453,10 +509,9 @@ class _Section extends StatelessWidget {
 }
 
 class _SellerCard extends StatelessWidget {
-  final Dealer seller;
-  final void Function(String phone) onCall;
+  final PublicDealer seller;
 
-  const _SellerCard({required this.seller, required this.onCall});
+  const _SellerCard({required this.seller});
 
   @override
   Widget build(BuildContext context) {
@@ -467,27 +522,33 @@ class _SellerCard extends StatelessWidget {
           children: [
             CircleAvatar(
               radius: 24,
-              child: Text(seller.name.isNotEmpty ? seller.name[0].toUpperCase() : '?'),
+              child: Text(
+                  seller.name.isNotEmpty ? seller.name[0].toUpperCase() : '?'),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(seller.name, style: Theme.of(context).textTheme.titleSmall),
+                  Text(seller.name,
+                      style: Theme.of(context).textTheme.titleSmall),
                   const SizedBox(height: 2),
-                  Text(seller.city, style: Theme.of(context).textTheme.bodySmall),
                   Text(
-                    'Member since ${seller.createdAt.year}',
+                    seller.city?.trim().isNotEmpty == true
+                        ? seller.city!.trim()
+                        : 'المدينة غير مضافة',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  Text(
+                    'عضو منذ ${seller.createdAt.year}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
               ),
             ),
-            OutlinedButton.icon(
-              onPressed: () => onCall(seller.phone),
-              icon: const Icon(Icons.call, size: 16),
-              label: const Text('Call'),
+            Chip(
+              avatar: const Icon(Icons.verified_user_rounded, size: 16),
+              label: Text(subscriptionTierLabel(seller.subscriptionTier)),
             ),
           ],
         ),

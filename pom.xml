@@ -29,6 +29,7 @@
 	<properties>
 		<java.version>17</java.version>
 		<awssdk.version>2.47.5</awssdk.version>
+		<archunit.version>1.4.2</archunit.version>
 	</properties>
 	<dependencyManagement>
 		<dependencies>
@@ -102,6 +103,12 @@
 			<groupId>software.amazon.awssdk</groupId>
 			<artifactId>s3</artifactId>
 		</dependency>
+		<!-- Verifies Google Sign-In ID tokens (fetches + caches Google's public keys, validates signature/issuer/audience/expiry). -->
+		<dependency>
+			<groupId>com.google.api-client</groupId>
+			<artifactId>google-api-client</artifactId>
+			<version>2.7.0</version>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator-test</artifactId>
@@ -125,6 +132,12 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>com.tngtech.archunit</groupId>
+			<artifactId>archunit-junit5</artifactId>
+			<version>${archunit.version}</version>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>

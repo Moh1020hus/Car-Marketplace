@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
+import '../../auth/auth_service.dart';
+import '../../l10n/api_error_messages.dart';
+import '../../widgets/liquid_glass.dart';
 import '../account/my_listings_screen.dart';
+import '../auth/complete_profile_screen.dart';
 import '../auth/login_screen.dart';
 import '../listing/add_edit_listing_screen.dart';
 
@@ -25,63 +29,91 @@ class _SellTabState extends State<SellTab> {
         _loggedInFuture = ApiClient.instance.isLoggedIn;
       });
 
+  Future<void> _openNewListing() async {
+    try {
+      final dealer = await AuthService.instance.refreshProfile();
+      if (dealer == null) {
+        _refresh();
+        return;
+      }
+      if (!mounted) return;
+
+      if (dealer.needsProfileCompletion) {
+        final completed = await Navigator.of(context).push<bool>(
+          MaterialPageRoute(
+            builder: (_) => CompleteProfileScreen(dealer: dealer),
+          ),
+        );
+        if (completed != true || !mounted) return;
+      }
+
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const AddEditListingScreen()),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(localizedApiErrorWithReference(error))),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Sell')),
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(title: const Text('بيع')),
       body: FutureBuilder<bool>(
         future: _loggedInFuture,
         builder: (context, snapshot) {
-          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
           if (snapshot.data == false) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.sell_outlined, size: 48, color: Theme.of(context).colorScheme.outline),
-                    const SizedBox(height: 12),
-                    const Text('Log in to post a listing', textAlign: TextAlign.center),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: () async {
-                        final loggedIn = await Navigator.of(context).push<bool>(
-                          MaterialPageRoute(builder: (_) => const LoginScreen()),
-                        );
-                        if (loggedIn == true) _refresh();
-                      },
-                      child: const Text('Log in'),
-                    ),
-                  ],
+            return LiquidEmptyState(
+              icon: Icons.key_rounded,
+              title: 'ابدأ رحلة البيع',
+              message:
+                  'سجّل الدخول لإنشاء إعلانات مميزة وإدارة الاستفسارات والوصول إلى مشترين جادين.',
+              action: SizedBox(
+                width: 240,
+                child: FilledButton.icon(
+                  onPressed: () async {
+                    final loggedIn = await Navigator.of(context).push<bool>(
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    );
+                    if (loggedIn == true && mounted) _refresh();
+                  },
+                  icon: const Icon(Icons.login_rounded),
+                  label: const Text('تسجيل الدخول للمتابعة'),
                 ),
               ),
             );
           }
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
+          return LiquidEmptyState(
+            icon: Icons.directions_car_filled_rounded,
+            title: 'هل أنت مستعد لبيع سيارتك؟',
+            message:
+                'أنشئ إعلاناً جذاباً خلال دقائق وتواصل مع المشترين بسهولة.',
+            action: SizedBox(
+              width: 280,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.directions_car_filled, size: 56, color: Theme.of(context).colorScheme.primary),
-                  const SizedBox(height: 16),
-                  Text('Ready to sell your car?', style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 20),
                   FilledButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const AddEditListingScreen()),
-                    ),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Post a new listing'),
+                    onPressed: _openNewListing,
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('إضافة إعلان جديد'),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   OutlinedButton.icon(
                     onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const MyListingsScreen()),
+                      MaterialPageRoute(
+                          builder: (_) => const MyListingsScreen()),
                     ),
-                    icon: const Icon(Icons.list_alt),
-                    label: const Text('Manage my listings'),
+                    icon: const Icon(Icons.view_list_rounded),
+                    label: const Text('إدارة إعلاناتي'),
                   ),
                 ],
               ),

@@ -8,6 +8,11 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 public class SouqSayaratApplication {
 
+    /**
+     * Starts the Spring Boot backend and enables its configured scheduled jobs.
+     *
+     * @param args command-line arguments forwarded to Spring Boot
+     */
 	public static void main(String[] args) {
 		SpringApplication.run(SouqSayaratApplication.class, args);
 	}

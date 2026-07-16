@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
+import '../../l10n/api_error_messages.dart';
 import '../../models/listing.dart';
+import '../../theme.dart';
 import '../../widgets/listing_card.dart';
+import '../../widgets/liquid_glass.dart';
 import '../messages/inbox_screen.dart';
-import '../search/search_screen.dart';
 
 class HomeTab extends StatefulWidget {
-  const HomeTab({super.key});
+  final VoidCallback onOpenSearch;
+
+  const HomeTab({super.key, required this.onOpenSearch});
 
   @override
   State<HomeTab> createState() => _HomeTabState();
@@ -23,12 +27,47 @@ class _HomeTabState extends State<HomeTab> {
   }
 
   bool _personalized = false;
+  bool _loadingMore = false;
+  bool _hasMore = false;
+  int _nextPage = 0;
 
   Future<List<Listing>> _fetchListings() async {
     _personalized = await ApiClient.instance.isLoggedIn;
-    final body = await ApiClient.instance.get(_personalized ? '/api/listings/recommended' : '/api/listings');
-    final content = (body as Map<String, dynamic>)['content'] as List<dynamic>;
-    return content.map((item) => Listing.fromJson(item as Map<String, dynamic>)).toList();
+    final page = await ApiClient.instance.getPage<Listing>(
+      _personalized ? '/api/listings/recommended' : '/api/listings',
+      query: {'page': 0, 'size': 20},
+      decodeItem: (item) => Listing.fromJson(item as Map<String, dynamic>),
+    );
+    _hasMore = page.hasNext;
+    _nextPage = page.number + 1;
+    return page.content;
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore) return;
+    setState(() => _loadingMore = true);
+    try {
+      final current = await _listingsFuture;
+      final page = await ApiClient.instance.getPage<Listing>(
+        _personalized ? '/api/listings/recommended' : '/api/listings',
+        query: {'page': _nextPage, 'size': 20},
+        decodeItem: (item) => Listing.fromJson(item as Map<String, dynamic>),
+      );
+      if (!mounted) return;
+      setState(() {
+        _hasMore = page.hasNext;
+        _nextPage = page.number + 1;
+        _listingsFuture = Future.value([...current, ...page.content]);
+      });
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(localizedApiErrorWithReference(error))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
+    }
   }
 
   Future<void> _refresh() async {
@@ -41,9 +80,13 @@ class _HomeTabState extends State<HomeTab> {
   Future<int> _unreadCount() async {
     if (!await ApiClient.instance.isLoggedIn) return 0;
     try {
-      final body = await ApiClient.instance.get('/api/conversations', query: {'size': 100});
-      final content = (body as Map<String, dynamic>)['content'] as List<dynamic>;
-      return content.fold<int>(0, (sum, item) => sum + ((item as Map<String, dynamic>)['unreadCount'] as int));
+      final page = await ApiClient.instance.getPage<Map<String, dynamic>>(
+        '/api/conversations',
+        query: {'size': 100},
+        decodeItem: (item) => item as Map<String, dynamic>,
+      );
+      return page.content.fold<int>(0,
+          (sum, item) => sum + ((item['unreadCount'] as num?)?.toInt() ?? 0));
     } catch (_) {
       return 0;
     }
@@ -52,26 +95,49 @@ class _HomeTabState extends State<HomeTab> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('Souq Sayarat'),
+        toolbarHeight: 72,
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('سوق سيارات'),
+            SizedBox(height: 2),
+            Text(
+              'اكتشف سيارتك القادمة',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 0.1,
+              ),
+            ),
+          ],
+        ),
         actions: [
-          FutureBuilder<int>(
-            future: _unreadCount(),
-            builder: (context, snapshot) {
-              final unread = snapshot.data ?? 0;
-              return IconButton(
-                icon: Badge(
-                  label: Text('$unread'),
-                  isLabelVisible: unread > 0,
-                  child: const Icon(Icons.chat_bubble_outline),
-                ),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const InboxScreen()),
-                ),
-              );
-            },
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 12),
+            child: FutureBuilder<int>(
+              future: _unreadCount(),
+              builder: (context, snapshot) {
+                final unread = snapshot.data ?? 0;
+                return LiquidGlass(
+                  padding: EdgeInsets.zero,
+                  borderRadius: BorderRadius.circular(18),
+                  blur: 16,
+                  child: IconButton(
+                    icon: Badge(
+                      label: Text('$unread'),
+                      isLabelVisible: unread > 0,
+                      child: const Icon(Icons.chat_bubble_rounded),
+                    ),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const InboxScreen()),
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
-          const SizedBox(width: 8),
         ],
       ),
       body: RefreshIndicator(
@@ -83,18 +149,33 @@ class _HomeTabState extends State<HomeTab> {
               return const Center(child: CircularProgressIndicator());
             }
             if (snapshot.hasError) {
+              final error = snapshot.error!;
+              final reference = apiErrorReference(error);
               return ListView(
+                padding: const EdgeInsets.fromLTRB(20, 110, 20, 120),
                 children: [
-                  const SizedBox(height: 120),
-                  Icon(Icons.error_outline, size: 48, color: Colors.red.shade300),
-                  const SizedBox(height: 12),
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Text(
-                        'Could not reach the backend:\n${snapshot.error}',
-                        textAlign: TextAlign.center,
-                      ),
+                  LiquidGlass(
+                    child: Column(
+                      children: [
+                        Icon(Icons.cloud_off_rounded,
+                            size: 46, color: Colors.red.shade300),
+                        const SizedBox(height: 14),
+                        Text(
+                          localizedApiError(error),
+                          textAlign: TextAlign.center,
+                        ),
+                        if (reference != null) ...[
+                          const SizedBox(height: 8),
+                          Text(reference,
+                              style: Theme.of(context).textTheme.bodySmall),
+                        ],
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: _refresh,
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: const Text('إعادة المحاولة'),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -103,61 +184,110 @@ class _HomeTabState extends State<HomeTab> {
             final listings = snapshot.data ?? [];
             final boosted = listings.where((l) => l.boosted).toList();
 
-            return ListView(
-              padding: const EdgeInsets.only(bottom: 16),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: _SearchBarStub(
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const SearchScreen()),
-                    ),
+            return CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.xs,
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: _SearchBarStub(onTap: widget.onOpenSearch),
                   ),
                 ),
                 if (boosted.isNotEmpty) ...[
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
-                    child: Text('Featured', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                  ),
-                  SizedBox(
-                    height: 190,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      itemCount: boosted.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 10),
-                      itemBuilder: (context, index) {
-                        final listing = boosted[index];
-                        return SizedBox(width: 260, child: ListingCard(listing: listing));
-                      },
+                  const SliverToBoxAdapter(
+                    child: _SectionHeader(
+                      title: 'إعلانات مميزة',
+                      icon: Icons.auto_awesome_rounded,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: 310,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        itemCount: boosted.length,
+                        separatorBuilder: (_, __) =>
+                            const SizedBox(width: AppSpacing.sm),
+                        itemBuilder: (context, index) {
+                          return SizedBox(
+                            width: 210,
+                            child: ListingGridCard(listing: boosted[index]),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  const SliverToBoxAdapter(
+                    child: SizedBox(height: AppSpacing.xs),
+                  ),
                 ],
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: Text(
-                    _personalized ? 'Recommended for you' : 'Recent listings',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                SliverToBoxAdapter(
+                  child: _SectionHeader(
+                    title: _personalized ? 'مقترحة لك' : 'أحدث الإعلانات',
+                    icon: _personalized
+                        ? Icons.explore_rounded
+                        : Icons.schedule_rounded,
                   ),
                 ),
                 if (listings.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 48),
-                    child: Center(child: Text('No listings yet.')),
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 48),
+                      child: Center(child: Text('لا توجد إعلانات بعد')),
+                    ),
                   )
                 else
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
-                      children: [
-                        for (final listing in listings) ...[
-                          ListingCard(listing: listing),
-                          const SizedBox(height: 10),
-                        ],
-                      ],
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                    ),
+                    sliver: SliverGrid(
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 280,
+                        mainAxisSpacing: AppSpacing.md,
+                        crossAxisSpacing: AppSpacing.sm,
+                        childAspectRatio: 0.68,
+                      ),
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) =>
+                            ListingGridCard(listing: listings[index]),
+                        childCount: listings.length,
+                      ),
                     ),
                   ),
+                if (_hasMore)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                      0,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: OutlinedButton.icon(
+                        onPressed: _loadingMore ? null : _loadMore,
+                        icon: _loadingMore
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.expand_more_rounded),
+                        label: const Text('عرض المزيد'),
+                      ),
+                    ),
+                  ),
+                const SliverToBoxAdapter(child: SizedBox(height: 112)),
               ],
             );
           },
@@ -174,25 +304,57 @@ class _SearchBarStub extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              Icon(Icons.search, color: Theme.of(context).colorScheme.outline),
-              const SizedBox(width: 10),
-              Text(
-                'Search make, model, city...',
-                style: TextStyle(color: Theme.of(context).colorScheme.outline),
+    return LiquidGlass(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      borderRadius: BorderRadius.circular(20),
+      onTap: onTap,
+      child: Row(
+        children: [
+          const Icon(Icons.search_rounded, color: AppColors.blue),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Text(
+              'ابحث عن الماركة أو الطراز أو المدينة...',
+              style: TextStyle(
+                color:
+                    Theme.of(context).colorScheme.onSurface.withOpacity(0.56),
               ),
-            ],
+            ),
           ),
-        ),
+          Icon(
+            Icons.tune_rounded,
+            size: 19,
+            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.42),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  final IconData icon;
+
+  const _SectionHeader({required this.title, required this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(7),
+            decoration: BoxDecoration(
+              color: AppColors.blue.withOpacity(0.14),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, color: AppColors.blue, size: 17),
+          ),
+          const SizedBox(width: 10),
+          Text(title, style: Theme.of(context).textTheme.titleMedium),
+        ],
       ),
     );
   }
