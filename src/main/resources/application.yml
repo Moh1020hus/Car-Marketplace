@@ -16,6 +16,9 @@ spring:
 
 server:
   port: 8080
+  # Trust X-Forwarded-* headers from the TLS-terminating reverse proxy so the
+  # rate limiter keys on real client IPs and generated links use the public scheme.
+  forward-headers-strategy: framework
 
 app:
   cors:
@@ -79,3 +82,11 @@ management:
     web:
       exposure:
         include: health,info
+
+# Generated API docs (/v3/api-docs) and Swagger UI (/swagger-ui.html).
+# The prod profile disables both (application-prod.yml).
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html

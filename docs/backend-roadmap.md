@@ -263,13 +263,16 @@ first-class and the payment rail pluggable later.
   (polling) unchanged if FCM proves unusable.
 - **Size**: L, and deliberately last among product features because of the delivery risk.
 
-### 14. API documentation and ops hardening
+### 14. API documentation and ops hardening — ✅ shipped 2026-07-16
 
-- `springdoc-openapi` for generated docs, exposed only outside prod profile.
-- `server.forward-headers-strategy=framework` + `docs/PRODUCTION.md` update (real client IPs
-  for rate limiting behind a proxy; HSTS/TLS terminated at the proxy).
-- CI: add `mvn test` GitHub Actions workflow if not present, plus dependency scanning
-  (`versions:display-dependency-updates` or Dependabot).
+- `springdoc-openapi` 3.0.3 for generated docs (`/v3/api-docs`, `/swagger-ui.html`);
+  anonymously readable outside prod, fully disabled by the prod profile
+  (`application-prod.yml`). Security test locks the anonymous-read rule.
+- `server.forward-headers-strategy=framework` + `docs/PRODUCTION.md` proxy section (real
+  client IPs for rate limiting behind a proxy; HSTS/TLS terminated at the proxy; backend
+  port must not be internet-reachable directly).
+- CI: `.github/workflows/ci.yml` runs `./mvnw test` against a Postgres 16 service container
+  on push/PR; `.github/dependabot.yml` opens weekly Maven and Actions update PRs.
 - **Size**: S.
 
 ---

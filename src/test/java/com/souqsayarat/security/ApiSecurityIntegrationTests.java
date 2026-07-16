@@ -106,6 +106,18 @@ class ApiSecurityIntegrationTests extends MvcIntegrationTestSupport {
     }
 
     /**
+     * Verifies generated API documentation is publicly readable outside the prod profile.
+     *
+     * @throws Exception when MockMvc cannot execute the request
+     */
+    @Test
+    void permitsAnonymousApiDocsOutsideProd() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openapi").isString());
+    }
+
+    /**
      * Verifies a ban invalidates an already-issued access token immediately.
      *
      * @throws Exception when MockMvc cannot execute the request

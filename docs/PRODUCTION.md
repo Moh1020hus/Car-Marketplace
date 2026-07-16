@@ -10,6 +10,29 @@ SPRING_PROFILES_ACTIVE=prod
 
 The application then refuses to start when database, JWT, or object-storage credentials still use local defaults, or when CORS still permits localhost. Local Docker development keeps the `dev` profile.
 
+## Reverse proxy, TLS, and client IPs
+
+Deploy the backend behind a TLS-terminating reverse proxy (nginx, Caddy, or the host's
+load balancer). The application sets `server.forward-headers-strategy=framework`, so it
+reads `X-Forwarded-For` / `X-Forwarded-Proto` and both the rate limiter and generated
+URLs see the real client address and public scheme instead of the proxy's.
+
+Two rules follow from that:
+
+1. **The proxy must set (not merely pass through) the `X-Forwarded-*` headers** and the
+   backend port must not be reachable directly from the internet — otherwise clients
+   could spoof their IP to dodge the per-address rate limits.
+2. **TLS and HSTS live at the proxy.** Terminate HTTPS there, redirect HTTP to HTTPS,
+   and add `Strict-Transport-Security` at the proxy layer; the app itself serves plain
+   HTTP on its internal port.
+
+## Generated API documentation
+
+`springdoc-openapi` serves the OpenAPI document at `/v3/api-docs` and Swagger UI at
+`/swagger-ui.html`. Both are development aids: the **prod profile disables them
+completely** (`application-prod.yml`), so nothing extra is exposed in production. Outside
+prod they are anonymously readable.
+
 ## Dealer privacy
 
 - `GET /api/dealers/{id}` returns only public marketplace fields: identifier, name, city, subscription tier, and creation timestamp.
@@ -80,6 +103,12 @@ after promotion because tokens issued with the previous dealer role are rejected
 Administrator endpoints can remove listings and ban or unban dealers. A ban revokes
 all refresh tokens and is enforced against already-issued access tokens on their next
 request. See [moderation.md](moderation.md) for the endpoint and operating guide.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs the full backend suite (`./mvnw test`) against a
+Postgres 16 service container on every push and pull request. `.github/dependabot.yml`
+opens weekly dependency-update PRs for Maven and the workflow actions themselves.
 
 ## Remaining production roadmap
 

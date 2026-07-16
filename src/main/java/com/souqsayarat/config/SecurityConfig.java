@@ -51,6 +51,8 @@ public class SecurityConfig {
                                 "/api/auth/email-verification/request", "/api/auth/email-verification/confirm").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/google/link").authenticated()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                        // Generated API docs; the endpoints themselves are disabled by the prod profile.
+                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated()
                 )
