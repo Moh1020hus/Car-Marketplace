@@ -1,4 +1,4 @@
 package com.souqsayarat.dealer.web;
 
-public record RegisterDealerResponse(DealerResponse dealer, String token) {
+public record RegisterDealerResponse(DealerResponse dealer, boolean verificationRequired) {
 }

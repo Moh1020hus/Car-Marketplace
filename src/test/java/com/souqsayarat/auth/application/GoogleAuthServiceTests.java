@@ -52,6 +52,7 @@ class GoogleAuthServiceTests {
         when(dealerRepository.findByGoogleSub(identity.subject())).thenReturn(Optional.of(dealer));
 
         assertThat(service.authenticate("token")).isSameAs(dealer);
+        assertThat(dealer.isEmailVerified()).isTrue();
 
         verify(dealerRepository, never()).existsByEmailIgnoreCase(identity.email());
         verify(dealerRepository, never()).save(dealer);
@@ -70,6 +71,7 @@ class GoogleAuthServiceTests {
 
         Dealer saved = service.authenticate("token");
 
+        assertThat(saved.isEmailVerified()).isTrue();
         assertThat(saved.getName()).isEqualTo("User");
         assertThat(saved.getEmail()).isEqualTo("user@example.com");
         assertThat(saved.getGoogleSub()).isEqualTo("google-123");
@@ -105,6 +107,7 @@ class GoogleAuthServiceTests {
 
         assertThat(result).isSameAs(dealer);
         assertThat(dealer.getGoogleSub()).isEqualTo(identity.subject());
+        assertThat(dealer.isEmailVerified()).isTrue();
         assertThat(dealer.getAuthProvider()).isEqualTo(AuthProvider.LOCAL);
     }
 

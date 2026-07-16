@@ -10,6 +10,7 @@ import '../../widgets/liquid_glass.dart';
 import '../auth/complete_profile_screen.dart';
 import '../auth/login_screen.dart';
 import '../messages/inbox_screen.dart';
+import 'change_password_screen.dart';
 import 'my_listings_screen.dart';
 
 class AccountTab extends StatefulWidget {
@@ -67,6 +68,21 @@ class _AccountTabState extends State<AccountTab> {
       ),
     );
     if (completed == true && mounted) _refresh();
+  }
+
+  Future<void> _changePassword() async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => const ChangePasswordScreen(),
+      ),
+    );
+    if (changed == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('تم حفظ كلمة المرور الجديدة.'),
+        ),
+      );
+    }
   }
 
   @override
@@ -263,6 +279,17 @@ class _AccountTabState extends State<AccountTab> {
                           MaterialPageRoute(
                               builder: (_) => const InboxScreen()),
                         ),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(
+                          Icons.lock_rounded,
+                          color: AppColors.violet,
+                        ),
+                        title: const Text('كلمة المرور'),
+                        subtitle: const Text('تغيير أو تعيين كلمة المرور'),
+                        trailing: const Icon(Icons.chevron_left_rounded),
+                        onTap: _changePassword,
                       ),
                     ],
                   ),

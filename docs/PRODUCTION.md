@@ -65,4 +65,4 @@ Image uploads also register compensating deletion so object storage does not ret
 
 ## Remaining production roadmap
 
-The next product milestone still requires provider and policy decisions: refresh-token rotation, email verification and password reset delivery, payment/subscription webhooks, moderation, push notifications, and shared distributed rate limiting.
+The next product milestone still requires provider and policy decisions: refresh-token rotation, a production SMTP/SMS provider for verification and password reset, payment/subscription webhooks, moderation, push notifications, and shared distributed rate limiting.

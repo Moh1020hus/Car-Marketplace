@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
-import '../../auth/auth_service.dart';
+import 'email_verification_screen.dart';
 import '../../l10n/api_error_messages.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -38,19 +38,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _error = null;
     });
     try {
-      final body = await ApiClient.instance.post('/api/dealers', body: {
+      final email = _emailController.text.trim();
+      await ApiClient.instance.post('/api/dealers', body: {
         'name': _nameController.text.trim(),
-        'email': _emailController.text.trim(),
+        'email': email,
         'password': _passwordController.text,
         'phone': _phoneController.text.trim(),
         'city': _cityController.text.trim(),
       });
-      await ApiClient.instance
-          .saveToken((body as Map<String, dynamic>)['token'] as String);
-      await AuthService.instance.refreshProfile();
-      if (mounted) Navigator.of(context).pop(true);
+      if (!mounted) return;
+      final verified = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => EmailVerificationScreen(email: email),
+        ),
+      );
+      if (verified == true && mounted) Navigator.of(context).pop(true);
     } catch (e) {
-      setState(() => _error = localizedApiErrorWithReference(e));
+      if (mounted) {
+        setState(() => _error = localizedApiErrorWithReference(e));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

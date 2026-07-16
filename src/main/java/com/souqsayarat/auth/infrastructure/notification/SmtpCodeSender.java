@@ -5,6 +5,7 @@ import com.souqsayarat.auth.application.port.VerificationCodeSender;
 import com.souqsayarat.shared.error.ApplicationException;
 import com.souqsayarat.shared.error.ErrorType;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -24,11 +25,17 @@ public class SmtpCodeSender implements VerificationCodeSender {
      *
      * @param mailSender Spring mail sender configured from {@code spring.mail.*} properties
      * @param properties verification-code delivery settings
+     * @param mailHost configured SMTP server host
      */
-    public SmtpCodeSender(JavaMailSender mailSender, NotificationProperties properties) {
+    public SmtpCodeSender(JavaMailSender mailSender, NotificationProperties properties,
+                          @Value("${spring.mail.host:}") String mailHost) {
         if (properties.from() == null || properties.from().isBlank()) {
             throw new IllegalStateException(
                     "notification.from must be set when notification.channel=smtp");
+        }
+        if (mailHost == null || mailHost.isBlank()) {
+            throw new IllegalStateException(
+                    "spring.mail.host must be set when notification.channel=smtp");
         }
         this.mailSender = mailSender;
         this.properties = properties;

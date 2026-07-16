@@ -4,6 +4,49 @@ This document tracks the account lifecycle flows as they ship from the roadmap
 (`docs/backend-roadmap.md`). Delivery of one-time codes is described in
 `docs/notifications.md`.
 
+## Email verification for local registration (roadmap feature 7, email portion)
+
+Every account created with an email and password must prove control of that
+address before it receives an application token. Google-created accounts skip
+this code because `GoogleTokenVerifier` already requires Google's signed
+`email_verified=true` claim.
+
+### Flow
+
+1. `POST /api/dealers` creates the local dealer with `emailVerified=false`,
+   stores the BCrypt password hash, sends an `EMAIL_VERIFICATION` code, and
+   returns **201 Created** with `{ "dealer", "verificationRequired": true }`.
+   It does **not** return a token.
+2. `POST /api/auth/email-verification/request` with `{ "email" }` invalidates
+   any older email-verification code and sends a new one. It always answers
+   **204 No Content**, including for unknown, verified, and Google-only emails.
+3. `POST /api/auth/email-verification/confirm` with `{ "email", "code" }`
+   consumes a valid code, sets `emailVerified=true`, and answers **200 OK**
+   with `{ "token": ... }`. This is the local account's first usable token.
+4. `POST /api/auth/login` checks the password first. Correct credentials for
+   an unverified local account answer **403** with the stable
+   `EMAIL_NOT_VERIFIED` code; the Flutter client opens verification and
+   requests a fresh code.
+
+### Security properties
+
+- The plaintext verification code is delivered once and only its BCrypt hash
+  is stored.
+- Codes expire after 15 minutes, are single-use, and allow at most 5 attempts.
+- Registration, resend, confirmation, login, and password-reset requests share
+  the strict anonymous authentication rate-limit budget.
+- Successful password reset also marks the email verified because the same
+  mailbox-control proof has completed.
+- Migration `V11__dealer_email_verification.sql` marks pre-existing accounts
+  verified to avoid locking out users created before this rule.
+
+### Flutter behavior
+
+The registration screen opens `EmailVerificationScreen` after account
+creation. Confirmation saves the returned token and refreshes `/api/dealers/me`.
+If a user leaves before confirming, a later password login receives
+`EMAIL_NOT_VERIFIED`, reopens the same screen, and safely requests another code.
+
 ## Password reset (roadmap feature 2)
 
 A dealer who forgot their password proves control of the account email with a one-time code.
@@ -39,8 +82,8 @@ A dealer who forgot their password proves control of the account email with a on
 
 `password_reset_codes` (migration `V10`): dealer FK (`ON DELETE CASCADE`), BCrypt code hash,
 purpose, attempt counter, expiry, consumption timestamp. The `purpose` column reuses
-`VerificationPurpose` so future email/phone verification (feature 7) can share the mechanism
-if desired.
+`VerificationPurpose`; email verification already shares this table and future phone
+verification can use the same mechanism.
 
 ### Follow-ups scheduled on the roadmap
 

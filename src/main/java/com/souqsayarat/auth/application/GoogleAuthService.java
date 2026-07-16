@@ -38,6 +38,7 @@ public class GoogleAuthService {
         GoogleIdentity identity = tokenVerifier.verify(idToken);
         Dealer dealer = dealerRepository.findByGoogleSub(identity.subject()).orElse(null);
         if (dealer != null) {
+            dealer.setEmailVerified(true);
             return dealer;
         }
 
@@ -51,6 +52,7 @@ public class GoogleAuthService {
         dealer.setEmail(identity.email());
         dealer.setGoogleSub(identity.subject());
         dealer.setAuthProvider(AuthProvider.GOOGLE);
+        dealer.setEmailVerified(true);
         return dealerRepository.save(dealer);
     }
 
@@ -69,6 +71,7 @@ public class GoogleAuthService {
                 .orElseThrow(() -> new ApplicationException(ErrorType.NOT_FOUND, "Dealer not found"));
 
         if (identity.subject().equals(dealer.getGoogleSub())) {
+            dealer.setEmailVerified(true);
             return dealer;
         }
 
@@ -89,6 +92,7 @@ public class GoogleAuthService {
         }
 
         dealer.setGoogleSub(identity.subject());
+        dealer.setEmailVerified(true);
         return dealer;
     }
 

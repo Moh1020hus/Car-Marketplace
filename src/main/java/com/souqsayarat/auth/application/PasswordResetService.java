@@ -122,6 +122,7 @@ public class PasswordResetService {
 
         resetCode.setConsumedAt(now);
         dealer.setPasswordHash(passwordHasher.hash(newPassword));
+        dealer.setEmailVerified(true);
     }
 
     /**

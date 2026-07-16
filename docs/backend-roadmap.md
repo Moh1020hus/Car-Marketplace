@@ -143,17 +143,19 @@ account-keyed brake alongside it.
 - **Tests**: unit tests with a mutable clock; integration test proving the uniform message.
 - **Size**: S.
 
-### 7. Contact verification (email and phone)
+### 7. Contact verification (email shipped; phone pending)
 
-- **Migration** `V13__contact_verification.sql`: `email_verified`, `phone_verified` flags.
-- **Service** `dealer.application.ContactVerificationService` reusing the feature-1 ports
-  (`CodeGenerator` + a dealer-owned `VerificationCodeSender` port, satisfied by the same
-  adapters). OTP request + confirm endpoints under `/api/dealers/me/verification`.
-- **Enforcement**: `ListingCommandService.create` additionally requires `phone_verified`
-  behind a config flag (`features.require-verified-phone`, default off) so existing accounts
-  are not bricked; flip the default once the client flow ships.
-- **Tests**: unit, web integration, gated-creation test both flag states.
-- **Size**: M.
+- **Shipped (email)**: migration `V11__dealer_email_verification.sql` adds
+  `email_verified`; existing accounts are grandfathered as verified and new local accounts
+  start unverified. `dealer.application.ContactVerificationService` reuses `CodeGenerator`,
+  `VerificationCodeSender`, the hashed-code table, expiry, and attempt limits.
+- **Public flow**: registration sends a code without issuing a token; resend and confirmation
+  are exposed at `/api/auth/email-verification/request` and `/confirm`. Login returns the
+  stable `EMAIL_NOT_VERIFIED` error until confirmation. The Flutter flow is shipped.
+- **Google**: accounts are verified from Google's signed `email_verified=true` claim.
+- **Pending (phone)**: add `phone_verified`, SMS delivery, `/api/dealers/me/verification`
+  endpoints, and the optional `features.require-verified-phone` listing-creation gate.
+- **Remaining size**: M.
 
 ---
 

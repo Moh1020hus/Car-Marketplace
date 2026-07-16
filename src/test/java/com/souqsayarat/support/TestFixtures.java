@@ -35,6 +35,7 @@ public final class TestFixtures {
         dealer.setPhone("+963944000000");
         dealer.setCity("Damascus");
         dealer.setAuthProvider(AuthProvider.LOCAL);
+        dealer.setEmailVerified(true);
         return dealer;
     }
 

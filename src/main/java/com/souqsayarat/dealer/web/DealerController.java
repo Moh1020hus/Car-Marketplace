@@ -32,17 +32,17 @@ public class DealerController {
     }
 
     /**
-     * Registers a local dealer account and returns the created profile and access token.
+     * Registers a local dealer account and returns the unverified profile.
      *
      * @param request validated registration payload
-     * @return HTTP 201 response containing the dealer and token
+     * @return HTTP 201 response indicating that email verification is required
      */
     @PostMapping
     public ResponseEntity<RegisterDealerResponse> register(@Valid @RequestBody RegisterDealerRequest request) {
         RegisteredDealer registered = dealerService.register(new RegisterDealerCommand(
                 request.name(), request.email(), request.password(), request.phone(), request.city()));
         RegisterDealerResponse response = new RegisterDealerResponse(
-                DealerResponse.from(registered.dealer()), registered.token());
+                DealerResponse.from(registered.dealer()), true);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

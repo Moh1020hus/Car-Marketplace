@@ -1,6 +1,5 @@
 package com.souqsayarat.dealer.application;
 
-import com.souqsayarat.auth.application.port.TokenIssuer;
 import com.souqsayarat.auth.application.port.PasswordHasher;
 import com.souqsayarat.dealer.Dealer;
 import com.souqsayarat.dealer.DealerRepository;
@@ -14,26 +13,27 @@ public class DealerService {
 
     private final DealerRepository dealerRepository;
     private final PasswordHasher passwordHasher;
-    private final TokenIssuer tokenIssuer;
+    private final ContactVerificationService contactVerificationService;
 
     /**
      * Creates the dealer account service with persistence and security ports.
      *
      * @param dealerRepository repository used to read and persist dealer accounts
      * @param passwordHasher abstraction used to hash registration passwords
-     * @param tokenIssuer abstraction used to issue the initial access token
+     * @param contactVerificationService service that sends the initial email verification code
      */
-    public DealerService(DealerRepository dealerRepository, PasswordHasher passwordHasher, TokenIssuer tokenIssuer) {
+    public DealerService(DealerRepository dealerRepository, PasswordHasher passwordHasher,
+                         ContactVerificationService contactVerificationService) {
         this.dealerRepository = dealerRepository;
         this.passwordHasher = passwordHasher;
-        this.tokenIssuer = tokenIssuer;
+        this.contactVerificationService = contactVerificationService;
     }
 
     /**
-     * Registers a unique local dealer account, hashes its password, and issues an access token.
+     * Registers a unique local dealer account, hashes its password, and sends a verification code.
      *
      * @param command validated dealer registration data
-     * @return persisted dealer and application token
+     * @return persisted unverified dealer
      * @throws ApplicationException when the email is already registered
      */
     @Transactional
@@ -49,8 +49,9 @@ public class DealerService {
         dealer.setPhone(command.phone());
         dealer.setCity(command.city());
         Dealer saved = dealerRepository.save(dealer);
+        contactVerificationService.startEmailVerification(saved);
 
-        return new RegisteredDealer(saved, tokenIssuer.generateToken(saved.getId(), saved.getEmail()));
+        return new RegisteredDealer(saved);
     }
 
     /**
@@ -95,6 +96,6 @@ public class DealerService {
     public record RegisterDealerCommand(String name, String email, String password, String phone, String city) {
     }
 
-    public record RegisteredDealer(Dealer dealer, String token) {
+    public record RegisteredDealer(Dealer dealer) {
     }
 }

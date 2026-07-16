@@ -58,6 +58,22 @@ class AuthServiceTests {
     }
 
     /**
+     * Verifies correct local credentials cannot obtain a token before email confirmation.
+     */
+    @Test
+    void rejectsUnverifiedLocalDealer() {
+        Dealer dealer = dealer("hash");
+        dealer.setEmailVerified(false);
+        when(dealerRepository.findByEmailIgnoreCase("dealer@example.com")).thenReturn(Optional.of(dealer));
+        when(passwordHasher.matches("password", "hash")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.login("dealer@example.com", "password"))
+                .isInstanceOfSatisfying(ApplicationException.class,
+                        exception -> assertThat(exception.type()).isEqualTo(ErrorType.EMAIL_NOT_VERIFIED));
+        verifyNoInteractions(tokenIssuer);
+    }
+
+    /**
      * Verifies that accounts without a local password cannot use password authentication.
      */
     @Test
@@ -98,6 +114,7 @@ class AuthServiceTests {
         dealer.setName("Dealer");
         dealer.setEmail("dealer@example.com");
         dealer.setPasswordHash(passwordHash);
+        dealer.setEmailVerified(true);
         return dealer;
     }
 }

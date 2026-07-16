@@ -52,8 +52,11 @@ spring:
       mail.smtp.starttls.enable: true
 ```
 
-If `notification.channel=smtp` is set without `spring.mail.host`, startup fails because no
-`JavaMailSender` bean exists — configure both together.
+If `notification.channel=smtp` is set without `spring.mail.host` or `notification.from`,
+the SMTP adapter fails startup immediately. Docker Compose maps the corresponding
+`SPRING_MAIL_*` environment variables and disables the optional mail-server health probe
+by default so log-mode development remains healthy. Set
+`MANAGEMENT_HEALTH_MAIL_ENABLED=true` after valid SMTP credentials are configured.
 
 ## Adding a delivery channel (e.g. SMS)
 
@@ -70,5 +73,6 @@ No use case changes are required — that is the point of the port (open/closed 
 
 - `SecureRandomCodeGeneratorTests`, `LoggingCodeSenderTests`, `SmtpCodeSenderTests` cover the
   adapters.
-- `support/RecordingCodeSender` is the fake used by upcoming flows (password reset, contact
-  verification) to assert deliveries without real I/O.
+- `support/RecordingCodeSender` is the fake used by password reset and email verification
+  integration tests to assert deliveries without real I/O.
+- `ContactVerificationServiceTests` covers issue, resend, confirmation, expiry, and attempts.

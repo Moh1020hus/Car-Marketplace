@@ -21,12 +21,12 @@ class DealerApiIntegrationTests extends MvcIntegrationTestSupport {
     private DealerRepository dealerRepository;
 
     /**
-     * Verifies that registration traverses validation, hashing, persistence, token issuance, and JSON mapping.
+     * Verifies registration persists an unverified account without issuing an access token.
      *
      * @throws Exception when MockMvc cannot execute the request
      */
     @Test
-    void registersDealerAndReturnsToken() throws Exception {
+    void registersDealerAndRequiresEmailVerification() throws Exception {
         mockMvc.perform(post("/api/dealers")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(registration("Maya Dealer", "maya@example.com")))
@@ -35,11 +35,14 @@ class DealerApiIntegrationTests extends MvcIntegrationTestSupport {
                 .andExpect(jsonPath("$.dealer.name").value("Maya Dealer"))
                 .andExpect(jsonPath("$.dealer.email").value("maya@example.com"))
                 .andExpect(jsonPath("$.dealer.subscriptionTier").value("FREE"))
-                .andExpect(jsonPath("$.token").isNotEmpty());
+                .andExpect(jsonPath("$.dealer.emailVerified").value(false))
+                .andExpect(jsonPath("$.verificationRequired").value(true))
+                .andExpect(jsonPath("$.token").doesNotExist());
 
         Dealer persisted = dealerRepository.findByEmailIgnoreCase("MAYA@EXAMPLE.COM").orElseThrow();
         assertThat(persisted.getPasswordHash()).startsWith("$2");
         assertThat(persisted.getPasswordHash()).doesNotContain("password123");
+        assertThat(persisted.isEmailVerified()).isFalse();
     }
 
     /**

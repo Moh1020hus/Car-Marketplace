@@ -6,6 +6,7 @@ class Dealer {
   final String? city;
   final String subscriptionTier;
   final DateTime createdAt;
+  final bool emailVerified;
 
   Dealer({
     required this.id,
@@ -14,6 +15,7 @@ class Dealer {
     required this.phone,
     required this.city,
     required this.subscriptionTier,
+    required this.emailVerified,
     required this.createdAt,
   });
 
@@ -25,6 +27,7 @@ class Dealer {
       phone: json['phone'] as String?,
       city: json['city'] as String?,
       subscriptionTier: json['subscriptionTier'] as String,
+      emailVerified: json['emailVerified'] as bool? ?? false,
       createdAt: DateTime.parse(json['createdAt'] as String),
     );
   }

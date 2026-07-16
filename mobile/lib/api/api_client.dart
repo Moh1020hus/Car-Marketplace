@@ -155,7 +155,11 @@ class ApiClient {
     return _handle(response);
   }
 
-  Future<dynamic> put(String path, {Object? body}) async {
+  Future<dynamic> put(
+    String path, {
+    Object? body,
+    bool clearTokenOnUnauthorized = true,
+  }) async {
     final response = await _httpClient
         .put(
           _uri(path),
@@ -163,7 +167,10 @@ class ApiClient {
           body: body == null ? null : jsonEncode(body),
         )
         .timeout(_requestTimeout);
-    return _handle(response);
+    return _handle(
+      response,
+      clearTokenOnUnauthorized: clearTokenOnUnauthorized,
+    );
   }
 
   Future<dynamic> delete(String path) async {
@@ -173,12 +180,17 @@ class ApiClient {
     return _handle(response);
   }
 
-  Future<dynamic> _handle(http.Response response) async {
+  Future<dynamic> _handle(
+    http.Response response, {
+    bool clearTokenOnUnauthorized = true,
+  }) async {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       if (response.body.isEmpty) return null;
       return jsonDecode(response.body);
     }
-    if (response.statusCode == 401 && await isLoggedIn) {
+    if (response.statusCode == 401 &&
+        clearTokenOnUnauthorized &&
+        await isLoggedIn) {
       await clearToken();
     }
     throw ApiException.fromResponse(

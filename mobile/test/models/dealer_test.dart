@@ -11,10 +11,12 @@ void main() {
       'phone': null,
       'city': null,
       'subscriptionTier': 'FREE',
+      'emailVerified': true,
       'createdAt': '2026-07-15T10:00:00Z',
     });
 
     expect(dealer.needsProfileCompletion, isTrue);
+    expect(dealer.emailVerified, isTrue);
   });
 
   test('dealer profile is complete with phone and city', () {

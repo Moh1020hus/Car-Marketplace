@@ -112,6 +112,7 @@ class PasswordResetServiceTests {
 
         assertThat(dealer.getPasswordHash()).isEqualTo("hash:brand-new-password");
         assertThat(resetCode.getConsumedAt()).isEqualTo(NOW);
+        assertThat(dealer.isEmailVerified()).isTrue();
         assertThat(resetCode.getAttempts()).isEqualTo(1);
     }
 

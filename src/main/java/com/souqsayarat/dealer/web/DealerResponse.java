@@ -12,6 +12,7 @@ public record DealerResponse(
         String phone,
         String city,
         SubscriptionTier subscriptionTier,
+        boolean emailVerified,
         Instant createdAt
 ) {
     /**
@@ -28,6 +29,7 @@ public record DealerResponse(
                 dealer.getPhone(),
                 dealer.getCity(),
                 dealer.getSubscriptionTier(),
+                dealer.isEmailVerified(),
                 dealer.getCreatedAt()
         );
     }

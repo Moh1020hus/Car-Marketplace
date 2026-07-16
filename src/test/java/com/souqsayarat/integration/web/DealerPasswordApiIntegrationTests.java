@@ -104,7 +104,9 @@ class DealerPasswordApiIntegrationTests extends MvcIntegrationTestSupport {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(registration("Password Dealer", email)))
                 .andExpect(status().isCreated());
-        return dealerRepository.findByEmailIgnoreCase(email).orElseThrow();
+        Dealer dealer = dealerRepository.findByEmailIgnoreCase(email).orElseThrow();
+        dealer.setEmailVerified(true);
+        return dealerRepository.saveAndFlush(dealer);
     }
 
     /**

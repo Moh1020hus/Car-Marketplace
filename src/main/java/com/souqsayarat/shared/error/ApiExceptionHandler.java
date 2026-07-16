@@ -187,6 +187,7 @@ public class ApiExceptionHandler {
         return switch (type) {
             case BAD_REQUEST -> HttpStatus.BAD_REQUEST;
             case UNAUTHORIZED -> HttpStatus.UNAUTHORIZED;
+            case EMAIL_NOT_VERIFIED -> HttpStatus.FORBIDDEN;
             case FORBIDDEN -> HttpStatus.FORBIDDEN;
             case NOT_FOUND -> HttpStatus.NOT_FOUND;
             case CONFLICT -> HttpStatus.CONFLICT;

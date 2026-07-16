@@ -101,6 +101,8 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
                         || "/api/auth/google".equals(path)
                         || "/api/auth/password/forgot".equals(path)
                         || "/api/auth/password/reset".equals(path)
+                        || "/api/auth/email-verification/request".equals(path)
+                        || "/api/auth/email-verification/confirm".equals(path)
                         || "/api/dealers".equals(path))) {
             return new RateLimitRule("authentication", properties.authenticationRequests());
         }

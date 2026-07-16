@@ -11,6 +11,8 @@ import '../../auth/google_sign_in_button_stub.dart'
 import '../../l10n/api_error_messages.dart';
 import '../../models/dealer.dart';
 import 'complete_profile_screen.dart';
+import 'email_verification_screen.dart';
+import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -67,10 +69,43 @@ class _LoginScreenState extends State<LoginScreen> {
           .saveToken((body as Map<String, dynamic>)['token'] as String);
       await AuthService.instance.refreshProfile();
       if (mounted) Navigator.of(context).pop(true);
-    } catch (e) {
-      setState(() => _error = localizedApiErrorWithReference(e));
+    } catch (error) {
+      if (!mounted) return;
+      if (error is ApiException && error.code == 'EMAIL_NOT_VERIFIED') {
+        final verified = await Navigator.of(context).push<bool>(
+          MaterialPageRoute(
+            builder: (_) => EmailVerificationScreen(
+              email: _emailController.text.trim(),
+              autoRequestCode: true,
+            ),
+          ),
+        );
+        if (verified == true && mounted) Navigator.of(context).pop(true);
+        return;
+      }
+      setState(() => _error = localizedApiErrorWithReference(error));
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _forgotPassword() async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ForgotPasswordScreen(
+          initialEmail: _emailController.text,
+        ),
+      ),
+    );
+    if (changed == true && mounted) {
+      _passwordController.clear();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'تم تغيير كلمة المرور. يمكنك تسجيل الدخول الآن.',
+          ),
+        ),
+      );
     }
   }
 
@@ -161,6 +196,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 obscureText: true,
                 decoration: const InputDecoration(labelText: 'كلمة المرور'),
                 validator: (v) => (v == null || v.isEmpty) ? 'مطلوب' : null,
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(
+                  key: const Key('forgotPassword'),
+                  onPressed: _busy ? null : _forgotPassword,
+                  child: const Text('نسيت كلمة المرور؟'),
+                ),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 12),

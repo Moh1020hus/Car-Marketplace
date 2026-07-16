@@ -48,6 +48,10 @@ public class AuthService {
                 || !passwordHasher.matches(password, dealer.getPasswordHash())) {
             throw invalidCredentials();
         }
+        if (!dealer.isEmailVerified()) {
+            throw new ApplicationException(ErrorType.EMAIL_NOT_VERIFIED, "Email verification required");
+        }
+
 
         return issueToken(dealer);
     }

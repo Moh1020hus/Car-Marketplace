@@ -1,7 +1,7 @@
-﻿{
+{
     "info":  {
                  "name":  "souq-sayarat API",
-                 "description":  "Dealer + listing walkthrough for the souq-sayarat car marketplace. Run requests top to bottom â€” each one saves IDs/tokens into collection variables that later requests use automatically. Covers registration, login, ownership checks, the FREE-tier listing quota (the monetization gate), saving/favoriting listings, editing a published listing (including the sold-listing edit lock), boosting a listing (with the sold-listing boost lock), deleting a listing, and in-app buyer/dealer messaging (conversation reuse, unread counts, read receipts, participant-only access). Image upload is not covered here since multipart file upload isn\u0027t portable across machines â€” see conversation/README for manual curl steps.",
+                 "description":  "Dealer + listing walkthrough for the souq-sayarat car marketplace. Run requests top to bottom. Local registration now requires a manual verification pause: after every registration, read the EMAIL_VERIFICATION code from the app log (or mailbox), set the collection variable emailVerificationCode, then run the following confirmation request. Confirmation saves the token used by later requests. The collection also covers login, ownership, listing quota, saved listings, editing, boosting, deletion, messaging, password reset, and password change.",
                  "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
              },
     "variable":  [
@@ -76,6 +76,14 @@
                      {
                          "key":  "conversationId",
                          "value":  ""
+                     },
+                     {
+                         "key":  "pendingEmail",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "emailVerificationCode",
+                         "value":  ""
                      }
                  ],
     "item":  [
@@ -103,9 +111,10 @@
                                                       "exec":  [
                                                                    "const body = pm.response.json();",
                                                                    "pm.collectionVariables.set(\u0027dealerAId\u0027, body.dealer.id);",
-                                                                   "pm.collectionVariables.set(\u0027dealerAToken\u0027, body.token);",
                                                                    "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));",
-                                                                   "pm.test(\u0027tier is FREE\u0027, () =\u003e pm.expect(body.dealer.subscriptionTier).to.eql(\u0027FREE\u0027));"
+                                                                   "pm.test(\u0027tier is FREE\u0027, () =\u003e pm.expect(body.dealer.subscriptionTier).to.eql(\u0027FREE\u0027));",
+                                                                   "pm.collectionVariables.set(\u0027pendingEmail\u0027, body.dealer.email);",
+                                                                   "pm.test(\u0027email verification required\u0027, () =\u003e pm.expect(body.verificationRequired).to.eql(true));"
                                                                ]
                                                   }
                                    }
@@ -123,6 +132,35 @@
                                                   "raw":  "{\n  \"name\": \"Damascus Auto\",\n  \"email\": \"{{dealerAEmail}}\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Damascus\"\n}"
                                               },
                                      "url":  "{{baseUrl}}/api/dealers"
+                                 }
+                 },
+                 {
+                     "name":  "Verify email after: 2. Register Dealer A (FREE tier) (paste code into emailVerificationCode)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027dealerAToken\u0027, body.token);",
+                                                                   "pm.test(\u0027verified and token issued\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"email\": \"{{pendingEmail}}\",\n  \"code\": \"{{emailVerificationCode}}\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/auth/email-verification/confirm"
                                  }
                  },
                  {
@@ -161,8 +199,9 @@
                                                       "exec":  [
                                                                    "const body = pm.response.json();",
                                                                    "pm.collectionVariables.set(\u0027dealerBId\u0027, body.dealer.id);",
-                                                                   "pm.collectionVariables.set(\u0027dealerBToken\u0027, body.token);",
-                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));"
+                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));",
+                                                                   "pm.collectionVariables.set(\u0027pendingEmail\u0027, body.dealer.email);",
+                                                                   "pm.test(\u0027email verification required\u0027, () =\u003e pm.expect(body.verificationRequired).to.eql(true));"
                                                                ]
                                                   }
                                    }
@@ -180,6 +219,35 @@
                                                   "raw":  "{\n  \"name\": \"Aleppo Motors\",\n  \"email\": \"dealerB.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Aleppo\"\n}"
                                               },
                                      "url":  "{{baseUrl}}/api/dealers"
+                                 }
+                 },
+                 {
+                     "name":  "Verify email after: 4. Register Dealer B (paste code into emailVerificationCode)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027dealerBToken\u0027, body.token);",
+                                                                   "pm.test(\u0027verified and token issued\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"email\": \"{{pendingEmail}}\",\n  \"code\": \"{{emailVerificationCode}}\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/auth/email-verification/confirm"
                                  }
                  },
                  {
@@ -720,8 +788,9 @@
                                        "script":  {
                                                       "exec":  [
                                                                    "const body = pm.response.json();",
-                                                                   "pm.collectionVariables.set(\u0027editDealerToken\u0027, body.token);",
-                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));"
+                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));",
+                                                                   "pm.collectionVariables.set(\u0027pendingEmail\u0027, body.dealer.email);",
+                                                                   "pm.test(\u0027email verification required\u0027, () =\u003e pm.expect(body.verificationRequired).to.eql(true));"
                                                                ]
                                                   }
                                    }
@@ -739,6 +808,35 @@
                                                   "raw":  "{\n  \"name\": \"Homs Edit Test\",\n  \"email\": \"editDealer.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Homs\"\n}"
                                               },
                                      "url":  "{{baseUrl}}/api/dealers"
+                                 }
+                 },
+                 {
+                     "name":  "Verify email after: 27. Register Edit-Test Dealer (paste code into emailVerificationCode)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027editDealerToken\u0027, body.token);",
+                                                                   "pm.test(\u0027verified and token issued\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"email\": \"{{pendingEmail}}\",\n  \"code\": \"{{emailVerificationCode}}\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/auth/email-verification/confirm"
                                  }
                  },
                  {
@@ -990,8 +1088,9 @@
                                        "script":  {
                                                       "exec":  [
                                                                    "const body = pm.response.json();",
-                                                                   "pm.collectionVariables.set(\u0027boostDealerToken\u0027, body.token);",
-                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));"
+                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));",
+                                                                   "pm.collectionVariables.set(\u0027pendingEmail\u0027, body.dealer.email);",
+                                                                   "pm.test(\u0027email verification required\u0027, () =\u003e pm.expect(body.verificationRequired).to.eql(true));"
                                                                ]
                                                   }
                                    }
@@ -1009,6 +1108,35 @@
                                                   "raw":  "{\n  \"name\": \"Aleppo Boost Test\",\n  \"email\": \"boostDealer.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Aleppo\"\n}"
                                               },
                                      "url":  "{{baseUrl}}/api/dealers"
+                                 }
+                 },
+                 {
+                     "name":  "Verify email after: 36. Register Boost-Test Dealer (paste code into emailVerificationCode)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027boostDealerToken\u0027, body.token);",
+                                                                   "pm.test(\u0027verified and token issued\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"email\": \"{{pendingEmail}}\",\n  \"code\": \"{{emailVerificationCode}}\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/auth/email-verification/confirm"
                                  }
                  },
                  {
@@ -1189,8 +1317,9 @@
                                        "script":  {
                                                       "exec":  [
                                                                    "const body = pm.response.json();",
-                                                                   "pm.collectionVariables.set(\u0027deleteDealerToken\u0027, body.token);",
-                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));"
+                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));",
+                                                                   "pm.collectionVariables.set(\u0027pendingEmail\u0027, body.dealer.email);",
+                                                                   "pm.test(\u0027email verification required\u0027, () =\u003e pm.expect(body.verificationRequired).to.eql(true));"
                                                                ]
                                                   }
                                    }
@@ -1208,6 +1337,35 @@
                                                   "raw":  "{\n  \"name\": \"Daraa Delete Test\",\n  \"email\": \"deleteDealer.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Daraa\"\n}"
                                               },
                                      "url":  "{{baseUrl}}/api/dealers"
+                                 }
+                 },
+                 {
+                     "name":  "Verify email after: 44. Register Delete-Test Dealer (paste code into emailVerificationCode)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027deleteDealerToken\u0027, body.token);",
+                                                                   "pm.test(\u0027verified and token issued\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"email\": \"{{pendingEmail}}\",\n  \"code\": \"{{emailVerificationCode}}\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/auth/email-verification/confirm"
                                  }
                  },
                  {
@@ -1354,8 +1512,9 @@
                                        "script":  {
                                                       "exec":  [
                                                                    "const body = pm.response.json();",
-                                                                   "pm.collectionVariables.set(\u0027msgSellerToken\u0027, body.token);",
-                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));"
+                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));",
+                                                                   "pm.collectionVariables.set(\u0027pendingEmail\u0027, body.dealer.email);",
+                                                                   "pm.test(\u0027email verification required\u0027, () =\u003e pm.expect(body.verificationRequired).to.eql(true));"
                                                                ]
                                                   }
                                    }
@@ -1376,6 +1535,35 @@
                                  }
                  },
                  {
+                     "name":  "Verify email after: 51. Register Message-Test Seller (paste code into emailVerificationCode)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027msgSellerToken\u0027, body.token);",
+                                                                   "pm.test(\u0027verified and token issued\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"email\": \"{{pendingEmail}}\",\n  \"code\": \"{{emailVerificationCode}}\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/auth/email-verification/confirm"
+                                 }
+                 },
+                 {
                      "name":  "52. Register Message-Test Buyer",
                      "event":  [
                                    {
@@ -1383,8 +1571,9 @@
                                        "script":  {
                                                       "exec":  [
                                                                    "const body = pm.response.json();",
-                                                                   "pm.collectionVariables.set(\u0027msgBuyerToken\u0027, body.token);",
-                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));"
+                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));",
+                                                                   "pm.collectionVariables.set(\u0027pendingEmail\u0027, body.dealer.email);",
+                                                                   "pm.test(\u0027email verification required\u0027, () =\u003e pm.expect(body.verificationRequired).to.eql(true));"
                                                                ]
                                                   }
                                    }
@@ -1405,6 +1594,35 @@
                                  }
                  },
                  {
+                     "name":  "Verify email after: 52. Register Message-Test Buyer (paste code into emailVerificationCode)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027msgBuyerToken\u0027, body.token);",
+                                                                   "pm.test(\u0027verified and token issued\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"email\": \"{{pendingEmail}}\",\n  \"code\": \"{{emailVerificationCode}}\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/auth/email-verification/confirm"
+                                 }
+                 },
+                 {
                      "name":  "53. Register Message-Test Other Dealer (non-participant)",
                      "event":  [
                                    {
@@ -1412,8 +1630,9 @@
                                        "script":  {
                                                       "exec":  [
                                                                    "const body = pm.response.json();",
-                                                                   "pm.collectionVariables.set(\u0027msgOtherToken\u0027, body.token);",
-                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));"
+                                                                   "pm.test(\u0027created\u0027, () =\u003e pm.response.to.have.status(201));",
+                                                                   "pm.collectionVariables.set(\u0027pendingEmail\u0027, body.dealer.email);",
+                                                                   "pm.test(\u0027email verification required\u0027, () =\u003e pm.expect(body.verificationRequired).to.eql(true));"
                                                                ]
                                                   }
                                    }
@@ -1431,6 +1650,35 @@
                                                   "raw":  "{\n  \"name\": \"Hama Msg Other\",\n  \"email\": \"msgOther.{{$timestamp}}@example.com\",\n  \"password\": \"correct-horse\",\n  \"phone\": \"+9639{{$randomInt}}\",\n  \"city\": \"Hama\"\n}"
                                               },
                                      "url":  "{{baseUrl}}/api/dealers"
+                                 }
+                 },
+                 {
+                     "name":  "Verify email after: 53. Register Message-Test Other Dealer (non-participant) (paste code into emailVerificationCode)",
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.collectionVariables.set(\u0027msgOtherToken\u0027, body.token);",
+                                                                   "pm.test(\u0027verified and token issued\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ]
+                                                  }
+                                   }
+                               ],
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ],
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"email\": \"{{pendingEmail}}\",\n  \"code\": \"{{emailVerificationCode}}\"\n}"
+                                              },
+                                     "url":  "{{baseUrl}}/api/auth/email-verification/confirm"
                                  }
                  },
                  {
@@ -1952,7 +2200,7 @@
                                        "listen":  "test",
                                        "script":  {
                                                       "exec":  [
-                                                                   "pm.test('unauthorized', () => pm.response.to.have.status(401));"
+                                                                   "pm.test(\u0027unauthorized\u0027, () =\u003e pm.response.to.have.status(401));"
                                                                ]
                                                   }
                                    }
@@ -1979,7 +2227,7 @@
                                        "listen":  "test",
                                        "script":  {
                                                       "exec":  [
-                                                                   "pm.test('unauthorized', () => pm.response.to.have.status(401));"
+                                                                   "pm.test(\u0027unauthorized\u0027, () =\u003e pm.response.to.have.status(401));"
                                                                ]
                                                   }
                                    }
@@ -2010,7 +2258,7 @@
                                        "listen":  "test",
                                        "script":  {
                                                       "exec":  [
-                                                                   "pm.test('no content', () => pm.response.to.have.status(204));"
+                                                                   "pm.test(\u0027no content\u0027, () =\u003e pm.response.to.have.status(204));"
                                                                ]
                                                   }
                                    }
@@ -2042,8 +2290,8 @@
                                        "script":  {
                                                       "exec":  [
                                                                    "const body = pm.response.json();",
-                                                                   "pm.collectionVariables.set('dealerAToken', body.token);",
-                                                                   "pm.test('ok', () => pm.response.to.have.status(200));"
+                                                                   "pm.collectionVariables.set(\u0027dealerAToken\u0027, body.token);",
+                                                                   "pm.test(\u0027ok\u0027, () =\u003e pm.response.to.have.status(200));"
                                                                ]
                                                   }
                                    }

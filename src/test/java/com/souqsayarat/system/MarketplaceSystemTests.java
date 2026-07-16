@@ -1,8 +1,14 @@
 package com.souqsayarat.system;
 
 import com.jayway.jsonpath.JsonPath;
+import com.souqsayarat.auth.VerificationPurpose;
 import com.souqsayarat.support.MvcIntegrationTestSupport;
+import com.souqsayarat.support.RecordingCodeSender;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -15,6 +21,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class MarketplaceSystemTests extends MvcIntegrationTestSupport {
+
+    @Autowired
+    private RecordingCodeSender recordingCodeSender;
 
     /**
      * Exercises a complete marketplace journey through HTTP, security, services, and PostgreSQL.
@@ -72,14 +81,24 @@ class MarketplaceSystemTests extends MvcIntegrationTestSupport {
      * @throws Exception when MockMvc cannot execute the request
      */
     private TestSession register(String name, String email) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/dealers")
+        MvcResult registrationResult = mockMvc.perform(post("/api/dealers")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(registration(name, email)))
                 .andExpect(status().isCreated())
                 .andReturn();
-        String response = result.getResponse().getContentAsString();
-        return new TestSession(JsonPath.read(response, "$.token"),
-                ((Number) JsonPath.read(response, "$.dealer.id")).longValue());
+        String registrationResponse = registrationResult.getResponse().getContentAsString();
+        long dealerId = ((Number) JsonPath.read(
+                registrationResponse, "$.dealer.id")).longValue();
+
+        MvcResult confirmationResult = mockMvc.perform(post("/api/auth/email-verification/confirm")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","code":"%s"}
+                                """.formatted(email, lastEmailCode(email))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String confirmationResponse = confirmationResult.getResponse().getContentAsString();
+        return new TestSession(JsonPath.read(confirmationResponse, "$.token"), dealerId);
     }
 
     /**
@@ -125,6 +144,36 @@ class MarketplaceSystemTests extends MvcIntegrationTestSupport {
      */
     private String bearer(String token) {
         return "Bearer " + token;
+    }
+
+    /**
+     * Returns the latest email-verification code delivered to one system-test account.
+     *
+     * @param email expected delivery destination
+     * @return latest matching code
+     */
+    private String lastEmailCode(String email) {
+        return recordingCodeSender.sentCodes().stream()
+                .filter(sent -> sent.destination().equals(email))
+                .filter(sent -> sent.purpose() == VerificationPurpose.EMAIL_VERIFICATION)
+                .reduce((first, second) -> second)
+                .orElseThrow()
+                .code();
+    }
+
+    @TestConfiguration
+    static class RecordingSenderConfiguration {
+
+        /**
+         * Replaces external delivery with an in-memory recorder for the system journey.
+         *
+         * @return primary recording code sender
+         */
+        @Bean
+        @Primary
+        RecordingCodeSender recordingCodeSender() {
+            return new RecordingCodeSender();
+        }
     }
 
     private record TestSession(String token, long dealerId) {

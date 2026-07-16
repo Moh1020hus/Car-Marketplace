@@ -1,6 +1,5 @@
 package com.souqsayarat.dealer.application;
 
-import com.souqsayarat.auth.application.port.TokenIssuer;
 import com.souqsayarat.auth.application.port.PasswordHasher;
 import com.souqsayarat.dealer.Dealer;
 import com.souqsayarat.dealer.DealerRepository;
@@ -17,33 +16,32 @@ import static org.mockito.Mockito.when;
 class DealerServiceTests {
 
     /**
-     * Verifies registration hashes the password, persists the dealer, and issues a token.
+     * Verifies registration hashes the password, persists the dealer, and starts verification.
      */
     @Test
-    void registersDealerAndIssuesApplicationToken() {
+    void registersDealerAndStartsEmailVerification() {
         DealerRepository dealerRepository = mock(DealerRepository.class);
         PasswordHasher passwordHasher = mock(PasswordHasher.class);
-        TokenIssuer tokenIssuer = mock(TokenIssuer.class);
+        ContactVerificationService contactVerificationService = mock(ContactVerificationService.class);
         when(passwordHasher.hash("password")).thenReturn("hash");
         when(dealerRepository.save(any(Dealer.class))).thenAnswer(invocation -> {
             Dealer dealer = invocation.getArgument(0);
             dealer.setId(7L);
             return dealer;
         });
-        when(tokenIssuer.generateToken(7L, "dealer@example.com")).thenReturn("jwt");
 
         DealerService.RegisteredDealer result = new DealerService(
-                dealerRepository, passwordHasher, tokenIssuer)
+                dealerRepository, passwordHasher, contactVerificationService)
                 .register(new DealerService.RegisterDealerCommand(
                         "Dealer", "dealer@example.com", "password", "+49 123", "Berlin"));
 
-        assertThat(result.token()).isEqualTo("jwt");
         assertThat(result.dealer().getPasswordHash()).isEqualTo("hash");
         assertThat(result.dealer().getCity()).isEqualTo("Berlin");
         verify(dealerRepository).save(result.dealer());
     }
 
     /**
+        verify(contactVerificationService).startEmailVerification(result.dealer());
      * Verifies profile updates normalize required phone and city values.
      */
     @Test
@@ -54,7 +52,7 @@ class DealerServiceTests {
         when(dealerRepository.findById(7L)).thenReturn(Optional.of(dealer));
 
         Dealer result = new DealerService(
-                dealerRepository, mock(PasswordHasher.class), mock(TokenIssuer.class))
+                dealerRepository, mock(PasswordHasher.class), mock(ContactVerificationService.class))
                 .updateProfile(7L, "  +49 123  ", "  Berlin  ");
 
         assertThat(result).isSameAs(dealer);

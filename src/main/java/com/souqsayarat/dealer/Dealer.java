@@ -48,6 +48,9 @@ public class Dealer {
     @Column(name = "auth_provider", nullable = false, length = 20)
     private AuthProvider authProvider = AuthProvider.LOCAL;
 
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "subscription_tier", nullable = false, length = 20)
     private SubscriptionTier subscriptionTier = SubscriptionTier.FREE;

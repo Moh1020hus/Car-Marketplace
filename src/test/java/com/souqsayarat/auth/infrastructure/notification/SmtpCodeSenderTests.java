@@ -24,7 +24,7 @@ class SmtpCodeSenderTests {
     @Test
     void sendsCodeEmailWithPurposeWording() {
         JavaMailSender mailSender = mock(JavaMailSender.class);
-        SmtpCodeSender sender = new SmtpCodeSender(mailSender, properties());
+        SmtpCodeSender sender = new SmtpCodeSender(mailSender, properties(), "smtp.example.com");
 
         sender.send("dealer@example.com", "654321", VerificationPurpose.PASSWORD_RESET);
 
@@ -45,7 +45,7 @@ class SmtpCodeSenderTests {
         JavaMailSender mailSender = mock(JavaMailSender.class);
         doThrow(new MailSendException("connection refused"))
                 .when(mailSender).send(any(SimpleMailMessage.class));
-        SmtpCodeSender sender = new SmtpCodeSender(mailSender, properties());
+        SmtpCodeSender sender = new SmtpCodeSender(mailSender, properties(), "smtp.example.com");
 
         assertThatThrownBy(() -> sender.send("dealer@example.com", "654321", VerificationPurpose.EMAIL_VERIFICATION))
                 .isInstanceOfSatisfying(ApplicationException.class, exception -> {
@@ -62,9 +62,21 @@ class SmtpCodeSenderTests {
         JavaMailSender mailSender = mock(JavaMailSender.class);
 
         assertThatThrownBy(() -> new SmtpCodeSender(
-                mailSender, new NotificationProperties("smtp", " ", 6)))
+                mailSender, new NotificationProperties("smtp", " ", 6), "smtp.example.com"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("notification.from");
+    }
+
+    /**
+     * Verifies that SMTP delivery fails fast when no mail server host is configured.
+     */
+    @Test
+    void requiresConfiguredMailHost() {
+        JavaMailSender mailSender = mock(JavaMailSender.class);
+
+        assertThatThrownBy(() -> new SmtpCodeSender(mailSender, properties(), " "))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("spring.mail.host");
     }
 
     /**
