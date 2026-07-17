@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../api/api_client.dart';
 import '../../auth/auth_service.dart';
 import '../../l10n/api_error_messages.dart';
-import '../../widgets/liquid_glass.dart';
+import '../../widgets/empty_state.dart';
 import '../account/my_listings_screen.dart';
 import '../auth/complete_profile_screen.dart';
 import '../auth/login_screen.dart';
@@ -71,30 +71,25 @@ class _SellTabState extends State<SellTab> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.data == false) {
-            return LiquidEmptyState(
+            return EmptyState(
               icon: Icons.key_rounded,
               title: 'ابدأ رحلة البيع',
-              message:
+              subtitle:
                   'سجّل الدخول لإنشاء إعلانات مميزة وإدارة الاستفسارات والوصول إلى مشترين جادين.',
-              action: SizedBox(
-                width: 240,
-                child: FilledButton.icon(
-                  onPressed: () async {
-                    final loggedIn = await Navigator.of(context).push<bool>(
-                      MaterialPageRoute(builder: (_) => const LoginScreen()),
-                    );
-                    if (loggedIn == true && mounted) _refresh();
-                  },
-                  icon: const Icon(Icons.login_rounded),
-                  label: const Text('تسجيل الدخول للمتابعة'),
-                ),
-              ),
+              ctaLabel: 'تسجيل الدخول للمتابعة',
+              ctaIcon: Icons.login_rounded,
+              onCta: () async {
+                final loggedIn = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                );
+                if (loggedIn == true && mounted) _refresh();
+              },
             );
           }
-          return LiquidEmptyState(
+          return EmptyState(
             icon: Icons.directions_car_filled_rounded,
             title: 'هل أنت مستعد لبيع سيارتك؟',
-            message:
+            subtitle:
                 'أنشئ إعلاناً جذاباً خلال دقائق وتواصل مع المشترين بسهولة.',
             action: SizedBox(
               width: 280,

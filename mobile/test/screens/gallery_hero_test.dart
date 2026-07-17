@@ -193,6 +193,7 @@ void main() {
   testWidgets('home cards carry per-surface hero tags', (tester) async {
     await tester.pumpWidget(_app(HomeTab(
       onOpenSearch: () {},
+      onOpenSell: () {},
       isDark: true,
       onToggleTheme: () {},
     )));

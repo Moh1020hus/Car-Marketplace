@@ -4,6 +4,7 @@ import '../../api/api_client.dart';
 import '../../l10n/api_error_messages.dart';
 import '../../models/listing.dart';
 import '../../theme.dart';
+import '../../widgets/empty_state.dart';
 import '../../widgets/listing_card.dart';
 import '../../widgets/liquid_glass.dart';
 import '../../widgets/skeleton.dart';
@@ -12,12 +13,14 @@ import '../messages/inbox_screen.dart';
 
 class HomeTab extends StatefulWidget {
   final VoidCallback onOpenSearch;
+  final VoidCallback onOpenSell;
   final bool isDark;
   final VoidCallback onToggleTheme;
 
   const HomeTab({
     super.key,
     required this.onOpenSearch,
+    required this.onOpenSell,
     required this.isDark,
     required this.onToggleTheme,
   });
@@ -183,35 +186,13 @@ class _HomeTabState extends State<HomeTab> {
             if (snapshot.hasError) {
               final error = snapshot.error!;
               final reference = apiErrorReference(error);
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(20, 110, 20, 120),
-                children: [
-                  LiquidGlass(
-                    child: Column(
-                      children: [
-                        Icon(Icons.cloud_off_rounded,
-                            size: 46,
-                            color: AppSemantics.of(context).danger),
-                        const SizedBox(height: 14),
-                        Text(
-                          localizedApiError(error),
-                          textAlign: TextAlign.center,
-                        ),
-                        if (reference != null) ...[
-                          const SizedBox(height: 8),
-                          Text(reference,
-                              style: Theme.of(context).textTheme.bodySmall),
-                        ],
-                        const SizedBox(height: 12),
-                        FilledButton.icon(
-                          onPressed: _refresh,
-                          icon: const Icon(Icons.refresh_rounded),
-                          label: const Text('إعادة المحاولة'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+              return EmptyState(
+                icon: Icons.cloud_off_rounded,
+                title: localizedApiError(error),
+                subtitle: reference ?? 'تحقق من اتصالك وحاول مرة أخرى.',
+                ctaLabel: 'إعادة المحاولة',
+                ctaIcon: Icons.refresh_rounded,
+                onCta: _refresh,
               );
             }
             final listings = snapshot.data ?? [];
@@ -273,10 +254,15 @@ class _HomeTabState extends State<HomeTab> {
                   ),
                 ),
                 if (listings.isEmpty)
-                  const SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 48),
-                      child: Center(child: Text('لا توجد إعلانات بعد')),
+                  SliverToBoxAdapter(
+                    child: EmptyState(
+                      icon: Icons.directions_car_filled_rounded,
+                      title: 'لا توجد إعلانات بعد',
+                      subtitle:
+                          'كن أول من يعرض سيارته في السوق وابدأ بالوصول إلى المشترين.',
+                      ctaLabel: 'كن أول من يعرض سيارته',
+                      ctaIcon: Icons.add_rounded,
+                      onCta: widget.onOpenSell,
                     ),
                   )
                 else

@@ -6,6 +6,7 @@ import '../../l10n/arabic_labels.dart';
 import '../../models/listing.dart';
 import '../listing/add_edit_listing_screen.dart';
 import '../listing/listing_detail_screen.dart';
+import '../../widgets/empty_state.dart';
 import '../../widgets/listing_card.dart';
 import '../../widgets/skeleton.dart';
 import '../../widgets/status_chip.dart';
@@ -108,32 +109,33 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
               );
             }
             if (snapshot.hasError) {
-              return ListView(
-                children: [
-                  const SizedBox(height: 80),
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        [
-                          localizedApiError(snapshot.error!),
-                          if (apiErrorReference(snapshot.error!) != null)
-                            apiErrorReference(snapshot.error!)!,
-                        ].join('\n'),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                ],
+              return EmptyState(
+                icon: Icons.cloud_off_rounded,
+                title: localizedApiError(snapshot.error!),
+                subtitle: apiErrorReference(snapshot.error!) ??
+                    'تحقق من اتصالك وحاول مرة أخرى.',
+                ctaLabel: 'إعادة المحاولة',
+                ctaIcon: Icons.refresh_rounded,
+                onCta: _refresh,
               );
             }
             final listings = snapshot.data ?? [];
             if (listings.isEmpty) {
-              return ListView(
-                children: const [
-                  SizedBox(height: 80),
-                  Center(child: Text('لم تنشر أي إعلانات بعد')),
-                ],
+              return EmptyState(
+                icon: Icons.directions_car_filled_rounded,
+                title: 'لم تنشر أي إعلانات بعد',
+                subtitle:
+                    'أنشئ أول إعلان لك وابدأ باستقبال استفسارات المشترين.',
+                ctaLabel: 'إضافة إعلان',
+                ctaIcon: Icons.add_rounded,
+                onCta: () async {
+                  final created = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute(
+                      builder: (_) => const AddEditListingScreen(),
+                    ),
+                  );
+                  if (created == true) _refresh();
+                },
               );
             }
             return ListView.separated(

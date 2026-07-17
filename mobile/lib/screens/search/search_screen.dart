@@ -6,6 +6,7 @@ import '../../l10n/api_error_messages.dart';
 import '../../models/listing.dart';
 import '../../models/vehicle_options.dart';
 import '../../theme.dart';
+import '../../widgets/empty_state.dart';
 import '../../widgets/liquid_glass.dart';
 import '../../widgets/listing_card.dart';
 import '../../widgets/skeleton.dart';
@@ -469,15 +470,13 @@ class _SearchScreenState extends State<SearchScreen> {
               ],
             ],
             if (_results!.isEmpty)
-              const LiquidGlass(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 18),
-                  child: Center(
-                    child: Text(
-                      'لا توجد إعلانات مطابقة. جرّب توسيع خيارات البحث.',
-                    ),
-                  ),
-                ),
+              EmptyState(
+                icon: Icons.search_off_rounded,
+                title: 'لا توجد نتائج مطابقة',
+                subtitle: 'جرّب توسيع خيارات البحث أو امسح الفلاتر وابدأ من جديد.',
+                ctaLabel: 'مسح الفلاتر',
+                ctaIcon: Icons.filter_alt_off_rounded,
+                onCta: _clear,
               ),
           ],
         ],

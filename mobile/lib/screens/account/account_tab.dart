@@ -6,6 +6,7 @@ import '../../l10n/api_error_messages.dart';
 import '../../l10n/arabic_labels.dart';
 import '../../models/dealer.dart';
 import '../../theme.dart';
+import '../../widgets/empty_state.dart';
 import '../../widgets/liquid_glass.dart';
 import '../../widgets/status_chip.dart';
 import '../auth/complete_profile_screen.dart';
@@ -122,37 +123,30 @@ class _AccountTabState extends State<AccountTab> {
           if (snapshot.hasError) {
             final error = snapshot.error!;
             final reference = apiErrorReference(error);
-            return LiquidEmptyState(
+            return EmptyState(
               icon: Icons.cloud_off_rounded,
               title: localizedApiError(error),
-              message: reference ?? 'اسحب للأسفل أو اضغط للمحاولة مجدداً.',
-              action: FilledButton.icon(
-                onPressed: _refresh,
-                icon: const Icon(Icons.refresh_rounded),
-                label: const Text('إعادة المحاولة'),
-              ),
+              subtitle: reference ?? 'اسحب للأسفل أو اضغط للمحاولة مجدداً.',
+              ctaLabel: 'إعادة المحاولة',
+              ctaIcon: Icons.refresh_rounded,
+              onCta: _refresh,
             );
           }
           final data = snapshot.data;
           if (data == null) {
-            return LiquidEmptyState(
+            return EmptyState(
               icon: Icons.person_rounded,
               title: 'سوقك الخاص بتجربة مخصصة',
-              message:
+              subtitle:
                   'سجّل الدخول لإدارة إعلاناتك ورسائلك وسياراتك المفضلة وملف البائع.',
-              action: SizedBox(
-                width: 220,
-                child: FilledButton.icon(
-                  icon: const Icon(Icons.login_rounded),
-                  label: const Text('تسجيل الدخول'),
-                  onPressed: () async {
-                    final loggedIn = await Navigator.of(context).push<bool>(
-                      MaterialPageRoute(builder: (_) => const LoginScreen()),
-                    );
-                    if (loggedIn == true && mounted) _refresh();
-                  },
-                ),
-              ),
+              ctaLabel: 'تسجيل الدخول',
+              ctaIcon: Icons.login_rounded,
+              onCta: () async {
+                final loggedIn = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                );
+                if (loggedIn == true && mounted) _refresh();
+              },
             );
           }
 

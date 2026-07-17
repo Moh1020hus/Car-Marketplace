@@ -53,12 +53,16 @@ class _HomeShellState extends State<HomeShell> {
       HomeTab(
         key: ValueKey('home-$_authRevision-$_homeRevision'),
         onOpenSearch: () => setState(() => _index = 1),
+        onOpenSell: () => setState(() => _index = 2),
         isDark: widget.themeMode == ThemeMode.dark,
         onToggleTheme: widget.onToggleTheme,
       ),
       SearchScreen(key: ValueKey('search-$_authRevision')),
       SellTab(key: ValueKey('sell-$_authRevision')),
-      SavedTab(key: ValueKey('saved-$_authRevision-$_savedRevision')),
+      SavedTab(
+        key: ValueKey('saved-$_authRevision-$_savedRevision'),
+        onBrowse: () => setState(() => _index = 0),
+      ),
       AccountTab(key: ValueKey('account-$_authRevision')),
     ];
 

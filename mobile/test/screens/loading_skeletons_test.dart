@@ -128,6 +128,7 @@ void main() {
       (tester) async {
     await tester.pumpWidget(_app(HomeTab(
       onOpenSearch: () {},
+      onOpenSell: () {},
       isDark: true,
       onToggleTheme: () {},
     )));
