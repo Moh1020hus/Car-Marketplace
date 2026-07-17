@@ -358,20 +358,14 @@ class ListingCard extends StatelessWidget {
                     Icon(
                       Icons.location_on_rounded,
                       size: 15,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withOpacity(0.54),
+                      color: AppSemantics.of(context).emphasisMedium,
                     ),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         listing.city,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurface
-                                  .withOpacity(0.66),
+                              color: AppSemantics.of(context).emphasisMedium,
                             ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -385,7 +379,7 @@ class ListingCard extends StatelessWidget {
           const SizedBox(width: 6),
           Icon(
             Icons.chevron_left_rounded,
-            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.38),
+            color: AppSemantics.of(context).emphasisLow,
           ),
         ],
       ),

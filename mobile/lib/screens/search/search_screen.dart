@@ -212,8 +212,7 @@ class _SearchScreenState extends State<SearchScreen> {
           Text(
             'حدّد التفاصيل المناسبة واكتشف أفضل الإعلانات لك.',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color:
-                      Theme.of(context).colorScheme.onSurface.withOpacity(0.62),
+                  color: AppSemantics.of(context).emphasisMedium,
                 ),
           ),
           const SizedBox(height: 18),
@@ -809,7 +808,7 @@ class _MileageFilter extends StatelessWidget {
                 child: Text(
                   'كم',
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurface.withOpacity(0.62),
+                    color: AppSemantics.of(context).emphasisMedium,
                   ),
                 ),
               ),

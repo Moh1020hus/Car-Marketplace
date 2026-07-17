@@ -11,6 +11,7 @@ import '../../widgets/listing_card.dart';
 import '../../widgets/listing_image.dart';
 import '../../widgets/liquid_glass.dart';
 import '../../widgets/skeleton.dart';
+import '../../widgets/status_chip.dart';
 
 class ListingDetailScreen extends StatefulWidget {
   final int listingId;
@@ -285,11 +286,10 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                             Text(detail.city,
                                 style: Theme.of(context).textTheme.bodyMedium),
                             const SizedBox(width: 12),
-                            Chip(
-                              label: Text(listingStatusLabel(detail.status)),
-                              visualDensity: VisualDensity.compact,
-                              materialTapTargetSize:
-                                  MaterialTapTargetSize.shrinkWrap,
+                            StatusChip(
+                              label: listingStatusLabel(detail.status),
+                              tone: StatusTone.values
+                                  .byName(listingStatusTone(detail.status)),
                             ),
                           ],
                         ),
@@ -772,9 +772,10 @@ class _SellerCard extends StatelessWidget {
                 ],
               ),
             ),
-            Chip(
-              avatar: const Icon(Icons.verified_user_rounded, size: 16),
-              label: Text(subscriptionTierLabel(seller.subscriptionTier)),
+            StatusChip(
+              label: subscriptionTierLabel(seller.subscriptionTier),
+              tone: StatusTone.info,
+              icon: Icons.verified_user_rounded,
             ),
           ],
         ),

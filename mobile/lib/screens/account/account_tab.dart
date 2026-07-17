@@ -7,6 +7,7 @@ import '../../l10n/arabic_labels.dart';
 import '../../models/dealer.dart';
 import '../../theme.dart';
 import '../../widgets/liquid_glass.dart';
+import '../../widgets/status_chip.dart';
 import '../auth/complete_profile_screen.dart';
 import '../auth/login_screen.dart';
 import '../messages/inbox_screen.dart';
@@ -216,10 +217,10 @@ class _AccountTabState extends State<AccountTab> {
                           ],
                         ),
                       ),
-                      Chip(
-                        label: Text(
-                          subscriptionTierLabel(dealer.subscriptionTier),
-                        ),
+                      StatusChip(
+                        label: subscriptionTierLabel(dealer.subscriptionTier),
+                        tone: StatusTone.info,
+                        icon: Icons.verified_user_rounded,
                       ),
                     ],
                   ),
@@ -311,9 +312,9 @@ class _AccountTabState extends State<AccountTab> {
                       ),
                       const Divider(height: 1),
                       ListTile(
-                        leading: const Icon(
+                        leading: Icon(
                           Icons.delete_forever_rounded,
-                          color: Colors.redAccent,
+                          color: AppSemantics.of(context).danger,
                         ),
                         title: const Text('حذف الحساب'),
                         subtitle: const Text('حذف حسابك وكل بياناتك نهائياً'),
@@ -409,7 +410,9 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
           child: const Text('إلغاء'),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppSemantics.of(context).danger,
+          ),
           onPressed: _confirm,
           child: const Text('حذف نهائياً'),
         ),

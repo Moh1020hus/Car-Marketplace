@@ -8,6 +8,7 @@ import '../listing/add_edit_listing_screen.dart';
 import '../listing/listing_detail_screen.dart';
 import '../../widgets/listing_card.dart';
 import '../../widgets/skeleton.dart';
+import '../../widgets/status_chip.dart';
 
 class MyListingsScreen extends StatefulWidget {
   const MyListingsScreen({super.key});
@@ -239,10 +240,10 @@ class _MyListingCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text('\$${listing.priceUsd} • ${listing.city}'),
               const SizedBox(height: 8),
-              Chip(
-                label: Text(listingStatusLabel(listing.status)),
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              StatusChip(
+                label: listingStatusLabel(listing.status),
+                tone: StatusTone.values
+                    .byName(listingStatusTone(listing.status)),
               ),
               const SizedBox(height: 8),
               Wrap(

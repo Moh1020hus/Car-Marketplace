@@ -190,7 +190,8 @@ class _HomeTabState extends State<HomeTab> {
                     child: Column(
                       children: [
                         Icon(Icons.cloud_off_rounded,
-                            size: 46, color: Colors.red.shade300),
+                            size: 46,
+                            color: AppSemantics.of(context).danger),
                         const SizedBox(height: 14),
                         Text(
                           localizedApiError(error),
@@ -435,16 +436,13 @@ class _SearchBarStub extends StatelessWidget {
           Expanded(
             child: Text(
               'ابحث عن الماركة أو الطراز أو المدينة...',
-              style: TextStyle(
-                color:
-                    Theme.of(context).colorScheme.onSurface.withOpacity(0.56),
-              ),
+              style: TextStyle(color: AppSemantics.of(context).emphasisMedium),
             ),
           ),
           Icon(
             Icons.tune_rounded,
             size: 19,
-            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.42),
+            color: AppSemantics.of(context).emphasisLow,
           ),
         ],
       ),
