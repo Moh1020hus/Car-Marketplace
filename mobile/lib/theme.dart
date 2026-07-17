@@ -21,6 +21,100 @@ class AppColors {
   static const feedCardLight = Color(0xFFF7F6F2);
   static const feedCardBorderDark = hairline;
   static const feedMetadata = metadata;
+
+  /// Skeleton placeholders (see widgets/skeleton.dart): base is the resting
+  /// bone color, highlight is the shimmer band swept across it.
+  static const skeletonBaseDark = Color(0xFF1C1E21);
+  static const skeletonHighlightDark = Color(0xFF26282C);
+  static const skeletonBaseLight = Color(0xFFE6E1D5);
+  static const skeletonHighlightLight = Color(0xFFF3EFE6);
+
+  // Semantic status accents, tuned per theme (see [AppSemantics]). Foreground
+  // accents legible on their scaffold background (>= 3:1); StatusChip derives
+  // its translucent fill and border from these.
+  static const successDark = Color(0xFF6FBF73);
+  static const successLight = Color(0xFF2E7D32);
+  static const warningDark = Color(0xFFD9B15A);
+  static const warningLight = Color(0xFF8A6516);
+  static const infoDark = iceBlue;
+  static const infoLight = Color(0xFF0F6E87);
+  static const dangerDark = danger;
+  static const dangerLight = Color(0xFFC0392B);
+}
+
+/// Named text-emphasis levels and semantic status accents, resolved per
+/// theme. Replaces scattered `onSurface.withOpacity(...)` literals and ad-hoc
+/// `Colors.red` so emphasis and status color read the same app-wide.
+@immutable
+class AppSemantics extends ThemeExtension<AppSemantics> {
+  final Color emphasisHigh;
+  final Color emphasisMedium;
+  final Color emphasisLow;
+  final Color success;
+  final Color warning;
+  final Color info;
+  final Color danger;
+
+  const AppSemantics({
+    required this.emphasisHigh,
+    required this.emphasisMedium,
+    required this.emphasisLow,
+    required this.success,
+    required this.warning,
+    required this.info,
+    required this.danger,
+  });
+
+  factory AppSemantics.forBrightness(Brightness brightness, Color onSurface) {
+    final isDark = brightness == Brightness.dark;
+    return AppSemantics(
+      emphasisHigh: onSurface.withOpacity(0.87),
+      emphasisMedium: onSurface.withOpacity(0.72),
+      emphasisLow: onSurface.withOpacity(0.40),
+      success: isDark ? AppColors.successDark : AppColors.successLight,
+      warning: isDark ? AppColors.warningDark : AppColors.warningLight,
+      info: isDark ? AppColors.infoDark : AppColors.infoLight,
+      danger: isDark ? AppColors.dangerDark : AppColors.dangerLight,
+    );
+  }
+
+  static AppSemantics of(BuildContext context) =>
+      Theme.of(context).extension<AppSemantics>()!;
+
+  @override
+  AppSemantics copyWith({
+    Color? emphasisHigh,
+    Color? emphasisMedium,
+    Color? emphasisLow,
+    Color? success,
+    Color? warning,
+    Color? info,
+    Color? danger,
+  }) {
+    return AppSemantics(
+      emphasisHigh: emphasisHigh ?? this.emphasisHigh,
+      emphasisMedium: emphasisMedium ?? this.emphasisMedium,
+      emphasisLow: emphasisLow ?? this.emphasisLow,
+      success: success ?? this.success,
+      warning: warning ?? this.warning,
+      info: info ?? this.info,
+      danger: danger ?? this.danger,
+    );
+  }
+
+  @override
+  AppSemantics lerp(AppSemantics? other, double t) {
+    if (other == null) return this;
+    return AppSemantics(
+      emphasisHigh: Color.lerp(emphasisHigh, other.emphasisHigh, t)!,
+      emphasisMedium: Color.lerp(emphasisMedium, other.emphasisMedium, t)!,
+      emphasisLow: Color.lerp(emphasisLow, other.emphasisLow, t)!,
+      success: Color.lerp(success, other.success, t)!,
+      warning: Color.lerp(warning, other.warning, t)!,
+      info: Color.lerp(info, other.info, t)!,
+      danger: Color.lerp(danger, other.danger, t)!,
+    );
+  }
 }
 
 class AppSpacing {
@@ -36,6 +130,7 @@ class AppRadii {
   static const card = 14.0;
   static const image = 11.0;
   static const control = 9.0;
+  static const badge = 7.0;
 }
 
 class AppShadows {
@@ -268,6 +363,17 @@ class AppTheme {
         thickness: 0.6,
         space: 1,
       ),
+      // Fade-through (zoom) for all pushes instead of the platform slide, so
+      // navigation reads as one calm system; listing-detail keeps its Hero.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: ZoomPageTransitionsBuilder(),
+          TargetPlatform.iOS: ZoomPageTransitionsBuilder(),
+        },
+      ),
+      extensions: [
+        AppSemantics.forBrightness(brightness, onSurface),
+      ],
     );
   }
 }

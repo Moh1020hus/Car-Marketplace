@@ -18,6 +18,12 @@ class LiquidBackground extends StatelessWidget {
   }
 }
 
+/// The recurring glass recipes. `surface` is the default frosted card;
+/// `panel` is the tinted, lower-opacity recessed panel used for the search
+/// filters and the detail quick-specs — captured here so those two screens
+/// stop hand-tuning tint/opacity/blur and every panel looks identical.
+enum _GlassRecipe { surface, panel }
+
 class LiquidGlass extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -28,6 +34,7 @@ class LiquidGlass extends StatelessWidget {
   final Color? borderColor;
   final double borderWidth;
   final VoidCallback? onTap;
+  final _GlassRecipe _recipe;
 
   const LiquidGlass({
     super.key,
@@ -42,17 +49,45 @@ class LiquidGlass extends StatelessWidget {
     this.borderColor,
     this.borderWidth = 0.6,
     this.onTap,
-  });
+  }) : _recipe = _GlassRecipe.surface;
+
+  /// A recessed, tinted panel (search filters, quick-specs). The brightness-
+  /// aware tint/opacity/blur/border are baked in; callers only supply layout.
+  const LiquidGlass.panel({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.borderRadius = const BorderRadius.all(
+      Radius.circular(AppRadii.card),
+    ),
+    this.onTap,
+  })  : _recipe = _GlassRecipe.panel,
+        blur = 16,
+        opacity = null,
+        tint = null,
+        borderColor = null,
+        borderWidth = 1;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final baseColor = tint ?? (isDark ? AppColors.surface : Colors.white);
-    final baseOpacity = opacity ?? (isDark ? 0.62 : 0.86);
+    final isPanel = _recipe == _GlassRecipe.panel;
+    final baseColor = tint ??
+        (isPanel
+            ? (isDark ? Colors.white : AppColors.linen)
+            : (isDark ? AppColors.surface : Colors.white));
+    final baseOpacity = opacity ??
+        (isPanel
+            ? (isDark ? 0.04 : 0.72)
+            : (isDark ? 0.62 : 0.86));
     final effectiveBorderColor = borderColor ??
-        (isDark
-            ? Colors.white.withOpacity(0.08)
-            : Colors.black.withOpacity(0.08));
+        (isPanel
+            ? (isDark
+                ? Colors.white.withOpacity(0.08)
+                : AppColors.charcoal.withOpacity(0.08))
+            : (isDark
+                ? Colors.white.withOpacity(0.08)
+                : Colors.black.withOpacity(0.08)));
     final content = Padding(padding: padding, child: child);
 
     return ClipRRect(
@@ -114,58 +149,3 @@ class LiquidIconBadge extends StatelessWidget {
   }
 }
 
-class LiquidEmptyState extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String message;
-  final Widget? action;
-
-  const LiquidEmptyState({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.message,
-    this.action,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 110),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: LiquidGlass(
-            padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 34),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                LiquidIconBadge(icon: icon),
-                const SizedBox(height: 22),
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  message,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).textTheme.bodySmall?.color,
-                        fontWeight: FontWeight.w300,
-                        height: 1.5,
-                      ),
-                  textAlign: TextAlign.center,
-                ),
-                if (action != null) ...[
-                  const SizedBox(height: 24),
-                  action!,
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}

@@ -33,5 +33,14 @@ String vehicleOptionLabel(String value) => _vehicleOptionLabels[value] ?? value;
 
 String listingStatusLabel(String value) => _listingStatusLabels[value] ?? value;
 
+/// Semantic tone for a listing status, consumed by StatusChip.
+/// Returns one of 'success' | 'neutral' | 'warning' for known statuses.
+String listingStatusTone(String value) => switch (value) {
+      'ACTIVE' => 'success',
+      'SOLD' => 'neutral',
+      'DRAFT' || 'INACTIVE' => 'warning',
+      _ => 'neutral',
+    };
+
 String subscriptionTierLabel(String value) =>
     _subscriptionTierLabels[value] ?? value;

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
+import '../../haptics.dart';
 import '../../l10n/api_error_messages.dart';
+import '../../widgets/empty_state.dart';
+import '../../widgets/skeleton.dart';
 import 'conversation_screen.dart';
 
 class ConversationSummary {
@@ -104,42 +107,41 @@ class _InboxScreenState extends State<InboxScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('الرسائل')),
       body: RefreshIndicator(
-        onRefresh: _refresh,
+        onRefresh: () {
+          AppHaptics.light();
+          return _refresh();
+        },
         child: FutureBuilder<List<ConversationSummary>>(
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return Shimmer(
+                child: ListView.separated(
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: 8,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (_, __) => const SkeletonConversationTile(),
+                ),
+              );
             }
             if (snapshot.hasError) {
-              return ListView(
-                padding: const EdgeInsets.all(24),
-                children: [
-                  const SizedBox(height: 64),
-                  Text(
-                    [
-                      localizedApiError(snapshot.error!),
-                      if (apiErrorReference(snapshot.error!) != null)
-                        apiErrorReference(snapshot.error!)!,
-                    ].join('\n'),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: _refresh,
-                    icon: const Icon(Icons.refresh_rounded),
-                    label: const Text('إعادة المحاولة'),
-                  ),
-                ],
+              return EmptyState(
+                icon: Icons.cloud_off_rounded,
+                title: localizedApiError(snapshot.error!),
+                subtitle: apiErrorReference(snapshot.error!) ??
+                    'تحقق من اتصالك وحاول مرة أخرى.',
+                ctaLabel: 'إعادة المحاولة',
+                ctaIcon: Icons.refresh_rounded,
+                onCta: _refresh,
               );
             }
             final conversations = snapshot.data ?? [];
             if (conversations.isEmpty) {
-              return ListView(
-                children: const [
-                  SizedBox(height: 80),
-                  Center(child: Text('لا توجد محادثات بعد')),
-                ],
+              return const EmptyState(
+                icon: Icons.forum_rounded,
+                title: 'لا توجد محادثات بعد',
+                subtitle:
+                    'عندما تراسل بائعاً أو يصلك استفسار عن سيارتك، ستظهر المحادثة هنا.',
               );
             }
             return ListView.separated(
@@ -149,16 +151,25 @@ class _InboxScreenState extends State<InboxScreen> {
                 if (index == conversations.length) {
                   return Padding(
                     padding: const EdgeInsets.all(12),
-                    child: OutlinedButton.icon(
-                      onPressed: _loadingMore ? null : _loadMore,
-                      icon: _loadingMore
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.expand_more_rounded),
-                      label: const Text('عرض المزيد'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: _loadingMore ? null : _loadMore,
+                          icon: _loadingMore
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.expand_more_rounded),
+                          label: const Text('عرض المزيد'),
+                        ),
+                        if (_loadingMore)
+                          const Shimmer(child: SkeletonConversationTile()),
+                      ],
                     ),
                   );
                 }

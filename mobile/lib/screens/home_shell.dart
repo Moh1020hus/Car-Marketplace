@@ -53,12 +53,16 @@ class _HomeShellState extends State<HomeShell> {
       HomeTab(
         key: ValueKey('home-$_authRevision-$_homeRevision'),
         onOpenSearch: () => setState(() => _index = 1),
+        onOpenSell: () => setState(() => _index = 2),
         isDark: widget.themeMode == ThemeMode.dark,
         onToggleTheme: widget.onToggleTheme,
       ),
       SearchScreen(key: ValueKey('search-$_authRevision')),
       SellTab(key: ValueKey('sell-$_authRevision')),
-      SavedTab(key: ValueKey('saved-$_authRevision-$_savedRevision')),
+      SavedTab(
+        key: ValueKey('saved-$_authRevision-$_savedRevision'),
+        onBrowse: () => setState(() => _index = 0),
+      ),
       AccountTab(key: ValueKey('account-$_authRevision')),
     ];
 
@@ -66,7 +70,26 @@ class _HomeShellState extends State<HomeShell> {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         extendBody: true,
-        body: IndexedStack(index: _index, children: tabs),
+        // Cross-fade between tabs (150 ms) while keeping every tab's state
+        // alive — like IndexedStack, but the switch dissolves instead of
+        // snapping. Hidden tabs are pointer-inert and their tickers paused.
+        body: Stack(
+          children: [
+            for (var i = 0; i < tabs.length; i++)
+              AnimatedOpacity(
+                duration: const Duration(milliseconds: 150),
+                curve: Curves.easeOut,
+                opacity: _index == i ? 1 : 0,
+                child: IgnorePointer(
+                  ignoring: _index != i,
+                  child: TickerMode(
+                    enabled: _index == i,
+                    child: tabs[i],
+                  ),
+                ),
+              ),
+          ],
+        ),
         bottomNavigationBar: LiquidGlass(
           padding: EdgeInsets.zero,
           borderRadius: BorderRadius.zero,

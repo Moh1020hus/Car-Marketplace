@@ -3,15 +3,20 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
+import '../../haptics.dart';
 import '../../l10n/api_error_messages.dart';
 import '../../models/listing.dart';
 import '../../saved/saved_listings_service.dart';
-import '../../widgets/liquid_glass.dart';
+import '../../widgets/empty_state.dart';
 import '../../widgets/listing_card.dart';
+import '../../widgets/skeleton.dart';
 import '../auth/login_screen.dart';
 
 class SavedTab extends StatefulWidget {
-  const SavedTab({super.key});
+  /// Switches to the home feed so an empty-saved user can start browsing.
+  final VoidCallback? onBrowse;
+
+  const SavedTab({super.key, this.onBrowse});
 
   @override
   State<SavedTab> createState() => _SavedTabState();
@@ -100,20 +105,26 @@ class _SavedTabState extends State<SavedTab> {
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return Shimmer(
+              child: ListView.separated(
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 116),
+                itemCount: 6,
+                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                itemBuilder: (_, __) => const SkeletonListTile(lines: 3),
+              ),
+            );
           }
           if (snapshot.hasError) {
             final error = snapshot.error!;
-            return LiquidEmptyState(
+            return EmptyState(
               icon: Icons.cloud_off_rounded,
               title: localizedApiError(error),
-              message: apiErrorReference(error) ??
+              subtitle: apiErrorReference(error) ??
                   'اسحب للأسفل أو اضغط للمحاولة مجدداً.',
-              action: FilledButton.icon(
-                onPressed: _refresh,
-                icon: const Icon(Icons.refresh_rounded),
-                label: const Text('إعادة المحاولة'),
-              ),
+              ctaLabel: 'إعادة المحاولة',
+              ctaIcon: Icons.refresh_rounded,
+              onCta: _refresh,
             );
           }
           final listings = snapshot.data;
@@ -121,28 +132,29 @@ class _SavedTabState extends State<SavedTab> {
             return _LoggedOutPrompt(onLoggedIn: _refresh);
           }
           if (listings.isEmpty) {
-            return LiquidEmptyState(
+            return EmptyState(
               icon: Icons.favorite_rounded,
               title: 'مرآب أحلامك فارغ',
-              message:
+              subtitle:
                   'احفظ السيارات التي تعجبك لتجدها هنا وتقارن بينها بسهولة.',
-              action: OutlinedButton.icon(
-                onPressed: _refresh,
-                icon: const Icon(Icons.refresh_rounded),
-                label: const Text('تحديث المفضلة'),
-              ),
+              ctaLabel: widget.onBrowse != null ? 'تصفّح السيارات' : null,
+              ctaIcon: Icons.search_rounded,
+              onCta: widget.onBrowse,
             );
           }
           return RefreshIndicator(
-            onRefresh: _refresh,
+            onRefresh: () {
+              AppHaptics.light();
+              return _refresh();
+            },
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 116),
               children: [
                 for (final listing in listings) ...[
-                  ListingCard(listing: listing),
+                  ListingCard(listing: listing, heroTag: 'saved-${listing.id}'),
                   const SizedBox(height: 10),
                 ],
-                if (_hasMore)
+                if (_hasMore) ...[
                   OutlinedButton.icon(
                     onPressed: _loadingMore ? null : _loadMore,
                     icon: _loadingMore
@@ -154,6 +166,11 @@ class _SavedTabState extends State<SavedTab> {
                         : const Icon(Icons.expand_more_rounded),
                     label: const Text('عرض المزيد'),
                   ),
+                  if (_loadingMore) ...const [
+                    SizedBox(height: 10),
+                    Shimmer(child: SkeletonListTile(lines: 3)),
+                  ],
+                ],
               ],
             ),
           );
@@ -170,24 +187,19 @@ class _LoggedOutPrompt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LiquidEmptyState(
+    return EmptyState(
       icon: Icons.favorite_rounded,
       title: 'احتفظ بسياراتك المفضلة',
-      message:
+      subtitle:
           'سجّل الدخول لحفظ الإعلانات ومقارنة الخيارات والعودة إليها من أي جهاز.',
-      action: SizedBox(
-        width: 220,
-        child: FilledButton.icon(
-          icon: const Icon(Icons.login_rounded),
-          label: const Text('تسجيل الدخول'),
-          onPressed: () async {
-            final loggedIn = await Navigator.of(context).push<bool>(
-              MaterialPageRoute(builder: (_) => const LoginScreen()),
-            );
-            if (loggedIn == true && context.mounted) onLoggedIn();
-          },
-        ),
-      ),
+      ctaLabel: 'تسجيل الدخول',
+      ctaIcon: Icons.login_rounded,
+      onCta: () async {
+        final loggedIn = await Navigator.of(context).push<bool>(
+          MaterialPageRoute(builder: (_) => const LoginScreen()),
+        );
+        if (loggedIn == true && context.mounted) onLoggedIn();
+      },
     );
   }
 }

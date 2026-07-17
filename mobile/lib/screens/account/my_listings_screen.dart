@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
+import '../../haptics.dart';
 import '../../l10n/api_error_messages.dart';
 import '../../l10n/arabic_labels.dart';
+import '../../l10n/formatters.dart';
 import '../../models/listing.dart';
 import '../listing/add_edit_listing_screen.dart';
 import '../listing/listing_detail_screen.dart';
+import '../../widgets/empty_state.dart';
 import '../../widgets/listing_card.dart';
+import '../../widgets/skeleton.dart';
+import '../../widgets/status_chip.dart';
 
 class MyListingsScreen extends StatefulWidget {
   const MyListingsScreen({super.key});
@@ -90,40 +95,52 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('إعلاناتي')),
       body: RefreshIndicator(
-        onRefresh: _refresh,
+        onRefresh: () {
+          AppHaptics.light();
+          return _refresh();
+        },
         child: FutureBuilder<List<Listing>>(
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return Shimmer(
+                child: ListView.separated(
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(16),
+                  itemCount: 6,
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  itemBuilder: (_, __) => const SkeletonListTile(lines: 3),
+                ),
+              );
             }
             if (snapshot.hasError) {
-              return ListView(
-                children: [
-                  const SizedBox(height: 80),
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        [
-                          localizedApiError(snapshot.error!),
-                          if (apiErrorReference(snapshot.error!) != null)
-                            apiErrorReference(snapshot.error!)!,
-                        ].join('\n'),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                ],
+              return EmptyState(
+                icon: Icons.cloud_off_rounded,
+                title: localizedApiError(snapshot.error!),
+                subtitle: apiErrorReference(snapshot.error!) ??
+                    'تحقق من اتصالك وحاول مرة أخرى.',
+                ctaLabel: 'إعادة المحاولة',
+                ctaIcon: Icons.refresh_rounded,
+                onCta: _refresh,
               );
             }
             final listings = snapshot.data ?? [];
             if (listings.isEmpty) {
-              return ListView(
-                children: const [
-                  SizedBox(height: 80),
-                  Center(child: Text('لم تنشر أي إعلانات بعد')),
-                ],
+              return EmptyState(
+                icon: Icons.directions_car_filled_rounded,
+                title: 'لم تنشر أي إعلانات بعد',
+                subtitle:
+                    'أنشئ أول إعلان لك وابدأ باستقبال استفسارات المشترين.',
+                ctaLabel: 'إضافة إعلان',
+                ctaIcon: Icons.add_rounded,
+                onCta: () async {
+                  final created = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute(
+                      builder: (_) => const AddEditListingScreen(),
+                    ),
+                  );
+                  if (created == true) _refresh();
+                },
               );
             }
             return ListView.separated(
@@ -132,16 +149,26 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
               separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (context, index) {
                 if (index == listings.length) {
-                  return OutlinedButton.icon(
-                    onPressed: _loadingMore ? null : _loadMore,
-                    icon: _loadingMore
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.expand_more_rounded),
-                    label: const Text('عرض المزيد'),
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _loadingMore ? null : _loadMore,
+                        icon: _loadingMore
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.expand_more_rounded),
+                        label: const Text('عرض المزيد'),
+                      ),
+                      if (_loadingMore) ...const [
+                        SizedBox(height: 10),
+                        Shimmer(child: SkeletonListTile(lines: 3)),
+                      ],
+                    ],
                   );
                 }
                 return _MyListingCard(
@@ -159,10 +186,13 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                     () => ApiClient.instance
                         .post('/api/listings/${listings[index].id}/mark-sold'),
                   ),
-                  onBoost: () => _act(
-                    () => ApiClient.instance
-                        .post('/api/listings/${listings[index].id}/boost'),
-                  ),
+                  onBoost: () {
+                    AppHaptics.light();
+                    _act(
+                      () => ApiClient.instance
+                          .post('/api/listings/${listings[index].id}/boost'),
+                    );
+                  },
                   onDelete: () => _act(
                     () => ApiClient.instance
                         .delete('/api/listings/${listings[index].id}'),
@@ -218,12 +248,12 @@ class _MyListingCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 4),
-              Text('\$${listing.priceUsd} • ${listing.city}'),
+              Text('\$${formatPrice(listing.priceUsd)} • ${listing.city}'),
               const SizedBox(height: 8),
-              Chip(
-                label: Text(listingStatusLabel(listing.status)),
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              StatusChip(
+                label: listingStatusLabel(listing.status),
+                tone: StatusTone.values
+                    .byName(listingStatusTone(listing.status)),
               ),
               const SizedBox(height: 8),
               Wrap(
