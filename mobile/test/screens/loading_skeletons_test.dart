@@ -141,6 +141,8 @@ void main() {
         findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
 
+    await tester.pump(const Duration(milliseconds: 300)); // resolve future
+    // Let the AnimatedSwitcher dissolve (200 ms) fully replace the skeleton.
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump();
 

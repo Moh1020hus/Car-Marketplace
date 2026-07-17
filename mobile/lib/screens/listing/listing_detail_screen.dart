@@ -11,6 +11,7 @@ import '../../models/vehicle_options.dart';
 import '../../widgets/listing_card.dart';
 import '../../widgets/listing_image.dart';
 import '../../widgets/liquid_glass.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/skeleton.dart';
 import '../../widgets/status_chip.dart';
 
@@ -363,8 +364,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                   children: [
                     IconButton.filledTonal(
                       onPressed: _busy ? null : _toggleSave,
-                      icon:
-                          Icon(_saved ? Icons.favorite : Icons.favorite_border),
+                      icon: AnimatedSaveIcon(saved: _saved),
                     ),
                     const SizedBox(width: 12),
                     Expanded(

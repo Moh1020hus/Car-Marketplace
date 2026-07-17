@@ -8,6 +8,7 @@ import '../../theme.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/listing_card.dart';
 import '../../widgets/liquid_glass.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/skeleton.dart';
 import '../../widgets/theme_toggle.dart';
 import '../messages/inbox_screen.dart';
@@ -43,6 +44,19 @@ class _HomeTabState extends State<HomeTab> {
   bool _loadingMore = false;
   bool _hasMore = false;
   int _nextPage = 0;
+
+  /// The staggered first-page entrance plays once per screen lifetime — never
+  /// again on pagination or pull-to-refresh.
+  bool _entrancePlayed = false;
+
+  /// Cross-fades the loading/error/data branches so skeletons dissolve into
+  /// content instead of snapping. AnimatedSwitcher keeps its element across
+  /// rebuilds; the child key change drives the 200 ms fade.
+  Widget _dissolve(String key, Widget child) => AnimatedSwitcher(
+        duration: const Duration(milliseconds: 200),
+        switchInCurve: Curves.easeOutCubic,
+        child: KeyedSubtree(key: ValueKey(key), child: child),
+      );
 
   Future<List<Listing>> _fetchListings() async {
     _personalized = await ApiClient.instance.isLoggedIn;
@@ -139,7 +153,14 @@ class _HomeTabState extends State<HomeTab> {
                   blur: 16,
                   child: IconButton(
                     icon: Badge(
-                      label: Text('$unread'),
+                      label: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 200),
+                        transitionBuilder: (child, animation) => ScaleTransition(
+                          scale: animation,
+                          child: child,
+                        ),
+                        child: Text('$unread', key: ValueKey(unread)),
+                      ),
                       isLabelVisible: unread > 0,
                       child: const Icon(Icons.chat_bubble_rounded),
                     ),
@@ -169,41 +190,56 @@ class _HomeTabState extends State<HomeTab> {
           future: _listingsFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return CustomScrollView(
-                physics: const NeverScrollableScrollPhysics(),
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.xs,
-                      AppSpacing.md,
-                      AppSpacing.sm,
+              return _dissolve(
+                'home-loading',
+                CustomScrollView(
+                  physics: const NeverScrollableScrollPhysics(),
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.xs,
+                        AppSpacing.md,
+                        AppSpacing.sm,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: _SearchBarStub(onTap: widget.onOpenSearch),
+                      ),
                     ),
-                    sliver: SliverToBoxAdapter(
-                      child: _SearchBarStub(onTap: widget.onOpenSearch),
-                    ),
-                  ),
-                  const SliverToBoxAdapter(child: _HomeFeedSkeleton()),
-                ],
+                    const SliverToBoxAdapter(child: _HomeFeedSkeleton()),
+                  ],
+                ),
               );
             }
             if (snapshot.hasError) {
               final error = snapshot.error!;
               final reference = apiErrorReference(error);
-              return EmptyState(
-                icon: Icons.cloud_off_rounded,
-                title: localizedApiError(error),
-                subtitle: reference ?? 'تحقق من اتصالك وحاول مرة أخرى.',
-                ctaLabel: 'إعادة المحاولة',
-                ctaIcon: Icons.refresh_rounded,
-                onCta: _refresh,
+              return _dissolve(
+                'home-error',
+                EmptyState(
+                  icon: Icons.cloud_off_rounded,
+                  title: localizedApiError(error),
+                  subtitle: reference ?? 'تحقق من اتصالك وحاول مرة أخرى.',
+                  ctaLabel: 'إعادة المحاولة',
+                  ctaIcon: Icons.refresh_rounded,
+                  onCta: _refresh,
+                ),
               );
             }
             final listings = snapshot.data ?? [];
             final boosted = listings.where((l) => l.boosted).toList();
+            // Play the entrance once, after this first data frame renders.
+            final playEntrance = !_entrancePlayed;
+            if (playEntrance) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                _entrancePlayed = true;
+              });
+            }
 
-            return CustomScrollView(
-              slivers: [
+            return _dissolve(
+              'home-data',
+              CustomScrollView(
+                slivers: [
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.md,
@@ -283,9 +319,13 @@ class _HomeTabState extends State<HomeTab> {
                         childAspectRatio: 0.68,
                       ),
                       delegate: SliverChildBuilderDelegate(
-                        (context, index) => ListingGridCard(
-                          listing: listings[index],
-                          heroTag: 'feed-${listings[index].id}',
+                        (context, index) => StaggeredEntrance(
+                          index: index,
+                          animate: playEntrance,
+                          child: ListingGridCard(
+                            listing: listings[index],
+                            heroTag: 'feed-${listings[index].id}',
+                          ),
                         ),
                         childCount: listings.length,
                       ),
@@ -347,6 +387,7 @@ class _HomeTabState extends State<HomeTab> {
                   ),
                 const SliverToBoxAdapter(child: SizedBox(height: 112)),
               ],
+              ),
             );
           },
         ),
