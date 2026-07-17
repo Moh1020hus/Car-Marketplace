@@ -324,18 +324,23 @@ class SkeletonMessageBubble extends StatelessWidget {
 /// Placeholder that mirrors the listing detail screen: 260-high gallery
 /// block, title/price/location lines, and the quick-specs card.
 class SkeletonDetail extends StatelessWidget {
-  const SkeletonDetail({super.key});
+  /// Set false when the caller renders a real gallery above the skeleton
+  /// (e.g. a Hero cover image landing while the rest is still loading).
+  final bool showGallery;
+
+  const SkeletonDetail({super.key, this.showGallery = true});
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SkeletonBox(
-          width: double.infinity,
-          height: 260,
-          borderRadius: BorderRadius.zero,
-        ),
+        if (showGallery)
+          const SkeletonBox(
+            width: double.infinity,
+            height: 260,
+            borderRadius: BorderRadius.zero,
+          ),
         const Padding(
           padding: EdgeInsetsDirectional.fromSTEB(16, 16, 16, 0),
           child: Column(

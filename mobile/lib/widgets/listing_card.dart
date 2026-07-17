@@ -36,10 +36,17 @@ class ListingGridCard extends StatelessWidget {
   final Listing listing;
   final VoidCallback? onTap;
 
+  /// Hero tag for the cover image, forwarded to the detail screen so the
+  /// image flies into the gallery. Must be unique per visible surface —
+  /// screens showing the same listing twice pass different namespaces
+  /// (e.g. 'feed-3' vs 'boosted-3'). Null disables the hero.
+  final String? heroTag;
+
   const ListingGridCard({
     super.key,
     required this.listing,
     this.onTap,
+    this.heroTag,
   });
 
   @override
@@ -79,11 +86,13 @@ class ListingGridCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    ListingPhoto(
-                      url: listing.coverImageUrl,
-                      width: double.infinity,
-                      height: double.infinity,
-                      memCacheWidth: ListingPhotoSizes.gridCard,
+                    _withHero(
+                      ListingPhoto(
+                        url: listing.coverImageUrl,
+                        width: double.infinity,
+                        height: double.infinity,
+                        memCacheWidth: ListingPhotoSizes.gridCard,
+                      ),
                     ),
                     const DecoratedBox(
                       decoration: BoxDecoration(
@@ -221,10 +230,17 @@ class ListingGridCard extends StatelessWidget {
     );
   }
 
+  Widget _withHero(Widget child) =>
+      heroTag == null ? child : Hero(tag: heroTag!, child: child);
+
   void _openListing(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => ListingDetailScreen(listingId: listing.id),
+        builder: (_) => ListingDetailScreen(
+          listingId: listing.id,
+          heroTag: heroTag,
+          coverImageUrl: listing.coverImageUrl,
+        ),
       ),
     );
   }
@@ -242,7 +258,15 @@ class ListingCard extends StatelessWidget {
   final Listing listing;
   final VoidCallback? onTap;
 
-  const ListingCard({super.key, required this.listing, this.onTap});
+  /// See [ListingGridCard.heroTag].
+  final String? heroTag;
+
+  const ListingCard({
+    super.key,
+    required this.listing,
+    this.onTap,
+    this.heroTag,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -257,20 +281,26 @@ class ListingCard extends StatelessWidget {
           () {
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => ListingDetailScreen(listingId: listing.id),
+                builder: (_) => ListingDetailScreen(
+                  listingId: listing.id,
+                  heroTag: heroTag,
+                  coverImageUrl: listing.coverImageUrl,
+                ),
               ),
             );
           },
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadii.image),
-            child: ListingPhoto(
-              url: listing.coverImageUrl,
-              width: 94,
-              height: 94,
-              memCacheWidth: ListingPhotoSizes.rowThumb,
+          _withHero(
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadii.image),
+              child: ListingPhoto(
+                url: listing.coverImageUrl,
+                width: 94,
+                height: 94,
+                memCacheWidth: ListingPhotoSizes.rowThumb,
+              ),
             ),
           ),
           const SizedBox(width: 14),
@@ -361,5 +391,8 @@ class ListingCard extends StatelessWidget {
       ),
     );
   }
+
+  Widget _withHero(Widget child) =>
+      heroTag == null ? child : Hero(tag: heroTag!, child: child);
 }
 

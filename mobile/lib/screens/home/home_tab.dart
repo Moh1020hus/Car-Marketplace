@@ -250,7 +250,10 @@ class _HomeTabState extends State<HomeTab> {
                         itemBuilder: (context, index) {
                           return SizedBox(
                             width: 210,
-                            child: ListingGridCard(listing: boosted[index]),
+                            child: ListingGridCard(
+                              listing: boosted[index],
+                              heroTag: 'boosted-${boosted[index].id}',
+                            ),
                           );
                         },
                       ),
@@ -289,8 +292,10 @@ class _HomeTabState extends State<HomeTab> {
                         childAspectRatio: 0.68,
                       ),
                       delegate: SliverChildBuilderDelegate(
-                        (context, index) =>
-                            ListingGridCard(listing: listings[index]),
+                        (context, index) => ListingGridCard(
+                          listing: listings[index],
+                          heroTag: 'feed-${listings[index].id}',
+                        ),
                         childCount: listings.length,
                       ),
                     ),

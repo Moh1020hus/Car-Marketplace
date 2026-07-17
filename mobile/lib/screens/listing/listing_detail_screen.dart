@@ -15,7 +15,19 @@ import '../../widgets/skeleton.dart';
 class ListingDetailScreen extends StatefulWidget {
   final int listingId;
 
-  const ListingDetailScreen({super.key, required this.listingId});
+  /// Hero tag shared with the card image that opened this screen.
+  final String? heroTag;
+
+  /// Cover image shown while loading so the Hero flight has somewhere to
+  /// land before the gallery data arrives.
+  final String? coverImageUrl;
+
+  const ListingDetailScreen({
+    super.key,
+    required this.listingId,
+    this.heroTag,
+    this.coverImageUrl,
+  });
 
   @override
   State<ListingDetailScreen> createState() => _ListingDetailScreenState();
@@ -175,9 +187,30 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
         future: _detailFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const SingleChildScrollView(
-              physics: NeverScrollableScrollPhysics(),
-              child: Shimmer(child: SkeletonDetail()),
+            return SingleChildScrollView(
+              physics: const NeverScrollableScrollPhysics(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Real cover under the Hero so the card image flies here;
+                  // kept outside the Shimmer so the photo isn't swept.
+                  if (widget.heroTag != null)
+                    Hero(
+                      tag: widget.heroTag!,
+                      child: SizedBox(
+                        height: 260,
+                        child: ListingPhoto(
+                          url: widget.coverImageUrl,
+                          width: double.infinity,
+                          memCacheWidth: ListingPhotoSizes.gallery,
+                        ),
+                      ),
+                    ),
+                  Shimmer(
+                    child: SkeletonDetail(showGallery: widget.heroTag == null),
+                  ),
+                ],
+              ),
             );
           }
           if (snapshot.hasError) {
@@ -300,11 +333,15 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                               width: 260,
                               child: ListingCard(
                                 listing: listing,
+                                heroTag: 'similar-${listing.id}',
                                 onTap: () {
                                   Navigator.of(context).pushReplacement(
                                     MaterialPageRoute(
                                       builder: (_) => ListingDetailScreen(
-                                          listingId: listing.id),
+                                        listingId: listing.id,
+                                        heroTag: 'similar-${listing.id}',
+                                        coverImageUrl: listing.coverImageUrl,
+                                      ),
                                     ),
                                   );
                                 },
@@ -345,13 +382,37 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
     );
   }
 
+  void _openFullscreenGallery(List<ListingImage> images, int index) {
+    Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        opaque: false,
+        transitionDuration: const Duration(milliseconds: 200),
+        reverseTransitionDuration: const Duration(milliseconds: 200),
+        pageBuilder: (_, __, ___) => _FullscreenGallery(
+          images: images,
+          initialIndex: index,
+          onPageChanged: (i) {
+            // Keep the inline gallery on the same photo as the viewer.
+            setState(() => _imagePage = i);
+            if (_pageController.hasClients) _pageController.jumpToPage(i);
+          },
+        ),
+        transitionsBuilder: (_, animation, __, child) =>
+            FadeTransition(opacity: animation, child: child),
+      ),
+    );
+  }
+
   Widget _buildGallery(List<ListingImage> images) {
     if (images.isEmpty) {
-      return Container(
+      final placeholder = Container(
         height: 260,
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
         child: const Center(child: Icon(Icons.directions_car, size: 64)),
       );
+      return widget.heroTag == null
+          ? placeholder
+          : Hero(tag: widget.heroTag!, child: placeholder);
     }
     return SizedBox(
       height: 260,
@@ -361,16 +422,26 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
             controller: _pageController,
             itemCount: images.length,
             onPageChanged: (i) => setState(() => _imagePage = i),
-            itemBuilder: (context, index) => ListingPhoto(
-              url: images[index].url,
-              fit: BoxFit.cover,
-              width: double.infinity,
-              memCacheWidth: ListingPhotoSizes.gallery,
-            ),
+            itemBuilder: (context, index) {
+              Widget photo = ListingPhoto(
+                url: images[index].url,
+                fit: BoxFit.cover,
+                width: double.infinity,
+                memCacheWidth: ListingPhotoSizes.gallery,
+              );
+              if (index == 0 && widget.heroTag != null) {
+                photo = Hero(tag: widget.heroTag!, child: photo);
+              }
+              return GestureDetector(
+                key: Key('galleryImage-$index'),
+                onTap: () => _openFullscreenGallery(images, index),
+                child: photo,
+              );
+            },
           ),
           if (images.length > 1)
-            Positioned(
-              right: 12,
+            PositionedDirectional(
+              start: 12,
               bottom: 12,
               child: Container(
                 padding:
@@ -382,6 +453,18 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                 child: Text(
                   '${_imagePage + 1}/${images.length}',
                   style: const TextStyle(color: Colors.white, fontSize: 12),
+                ),
+              ),
+            ),
+          if (images.length > 1 && images.length <= 8)
+            PositionedDirectional(
+              start: 0,
+              end: 0,
+              bottom: 12,
+              child: Center(
+                child: _GalleryDots(
+                  count: images.length,
+                  index: _imagePage,
                 ),
               ),
             ),
@@ -692,6 +775,188 @@ class _SellerCard extends StatelessWidget {
             Chip(
               avatar: const Icon(Icons.verified_user_rounded, size: 16),
               label: Text(subscriptionTierLabel(seller.subscriptionTier)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Animated page-indicator dots for galleries with few images (≤8);
+/// the active dot stretches into a pill.
+class _GalleryDots extends StatelessWidget {
+  final int count;
+  final int index;
+
+  const _GalleryDots({required this.count, required this.index});
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
+    return Container(
+      key: const Key('galleryDots'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.black38,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < count; i++)
+            AnimatedContainer(
+              duration: duration,
+              curve: Curves.easeOutCubic,
+              margin: const EdgeInsets.symmetric(horizontal: 2),
+              width: i == index ? 16 : 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: i == index ? Colors.white : Colors.white54,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Black immersive photo viewer: pinch-zoom per page, horizontal paging
+/// shared with the inline gallery, swipe-down to dismiss when not zoomed.
+class _FullscreenGallery extends StatefulWidget {
+  final List<ListingImage> images;
+  final int initialIndex;
+  final ValueChanged<int> onPageChanged;
+
+  const _FullscreenGallery({
+    required this.images,
+    required this.initialIndex,
+    required this.onPageChanged,
+  });
+
+  @override
+  State<_FullscreenGallery> createState() => _FullscreenGalleryState();
+}
+
+class _FullscreenGalleryState extends State<_FullscreenGallery> {
+  late final PageController _controller =
+      PageController(initialPage: widget.initialIndex);
+  final _transformation = TransformationController();
+  late int _index = widget.initialIndex;
+  bool _zoomed = false;
+  double _dragOffset = 0;
+  bool _dragging = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _transformation.addListener(() {
+      final zoomed = _transformation.value.getMaxScaleOnAxis() > 1.01;
+      if (zoomed != _zoomed) setState(() => _zoomed = zoomed);
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _transformation.dispose();
+    super.dispose();
+  }
+
+  void _handleDragUpdate(DragUpdateDetails details) {
+    setState(() {
+      _dragging = true;
+      _dragOffset += details.delta.dy;
+    });
+  }
+
+  void _handleDragEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    if (_dragOffset.abs() > 120 || velocity.abs() > 700) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() {
+        _dragging = false;
+        _dragOffset = 0;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final backdropOpacity =
+        (1 - _dragOffset.abs() / (size.height * 0.6)).clamp(0.4, 1.0);
+    return Scaffold(
+      backgroundColor: Colors.black.withOpacity(backdropOpacity),
+      body: GestureDetector(
+        onVerticalDragUpdate: _zoomed ? null : _handleDragUpdate,
+        onVerticalDragEnd: _zoomed ? null : _handleDragEnd,
+        child: Stack(
+          children: [
+            AnimatedSlide(
+              offset: Offset(0, _dragOffset / size.height),
+              duration: _dragging
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              child: PageView.builder(
+                controller: _controller,
+                physics:
+                    _zoomed ? const NeverScrollableScrollPhysics() : null,
+                itemCount: widget.images.length,
+                onPageChanged: (i) {
+                  setState(() => _index = i);
+                  _transformation.value = Matrix4.identity();
+                  widget.onPageChanged(i);
+                },
+                itemBuilder: (context, index) => InteractiveViewer(
+                  transformationController:
+                      index == _index ? _transformation : null,
+                  panEnabled: _zoomed,
+                  maxScale: 4,
+                  child: Center(
+                    child: ListingPhoto(
+                      url: widget.images[index].url,
+                      fit: BoxFit.contain,
+                      width: double.infinity,
+                      memCacheWidth: ListingPhotoSizes.gallery,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Row(
+                  children: [
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      tooltip: 'إغلاق',
+                      icon: const Icon(Icons.close_rounded,
+                          color: Colors.white),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '${_index + 1}/${widget.images.length}',
+                        style: const TextStyle(
+                            color: Colors.white, fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),

@@ -148,7 +148,7 @@ class _SavedTabState extends State<SavedTab> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 116),
               children: [
                 for (final listing in listings) ...[
-                  ListingCard(listing: listing),
+                  ListingCard(listing: listing, heroTag: 'saved-${listing.id}'),
                   const SizedBox(height: 10),
                 ],
                 if (_hasMore) ...[

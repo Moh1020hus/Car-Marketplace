@@ -440,7 +440,7 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
             const SizedBox(height: 12),
             for (final listing in _results!) ...[
-              ListingCard(listing: listing),
+              ListingCard(listing: listing, heroTag: 'search-${listing.id}'),
               const SizedBox(height: 10),
             ],
             if (_hasMore && _results!.isNotEmpty) ...[
