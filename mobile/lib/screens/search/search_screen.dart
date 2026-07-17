@@ -188,7 +188,6 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
@@ -279,14 +278,7 @@ class _SearchScreenState extends State<SearchScreen> {
             label: Text(_loading ? 'جارٍ البحث...' : 'البحث عن سيارات'),
           ),
           const SizedBox(height: 14),
-          LiquidGlass(
-            tint: isDark ? Colors.white : AppColors.linen,
-            opacity: isDark ? 0.03 : 0.72,
-            blur: 16,
-            borderColor: isDark
-                ? Colors.white.withOpacity(0.08)
-                : AppColors.charcoal.withOpacity(0.08),
-            borderWidth: 1,
+          LiquidGlass.panel(
             padding: EdgeInsets.zero,
             child: ExpansionTile(
               leading: Container(

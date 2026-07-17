@@ -448,7 +448,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: Colors.black54,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadii.badge),
                 ),
                 child: Text(
                   '${_imagePage + 1}/${images.length}',
@@ -502,14 +502,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-      child: LiquidGlass(
-        tint: isDark ? Colors.white : AppColors.linen,
-        opacity: isDark ? 0.04 : 0.72,
-        blur: 16,
-        borderColor: isDark
-            ? Colors.white.withOpacity(0.08)
-            : AppColors.charcoal.withOpacity(0.08),
-        borderWidth: 1,
+      child: LiquidGlass.panel(
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -17,7 +17,7 @@ class PremiumFeaturedBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(AppRadii.badge),
         border: Border.all(color: AppColors.champagne, width: 0.7),
       ),
       child: Text(
@@ -115,7 +115,7 @@ class ListingGridCard extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: Colors.black.withOpacity(0.64),
-                            borderRadius: BorderRadius.circular(7),
+                            borderRadius: BorderRadius.circular(AppRadii.badge),
                             border: Border.all(
                               color: AppColors.champagne,
                               width: 0.7,
@@ -327,7 +327,7 @@ class ListingCard extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: Colors.transparent,
-                          borderRadius: BorderRadius.circular(6),
+                          borderRadius: BorderRadius.circular(AppRadii.badge),
                           border: Border.all(
                             color: AppColors.champagne,
                             width: 0.7,
