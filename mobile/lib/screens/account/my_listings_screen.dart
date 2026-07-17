@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
+import '../../haptics.dart';
 import '../../l10n/api_error_messages.dart';
 import '../../l10n/arabic_labels.dart';
 import '../../models/listing.dart';
@@ -93,7 +94,10 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('إعلاناتي')),
       body: RefreshIndicator(
-        onRefresh: _refresh,
+        onRefresh: () {
+          AppHaptics.light();
+          return _refresh();
+        },
         child: FutureBuilder<List<Listing>>(
           future: _future,
           builder: (context, snapshot) {
@@ -181,10 +185,13 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                     () => ApiClient.instance
                         .post('/api/listings/${listings[index].id}/mark-sold'),
                   ),
-                  onBoost: () => _act(
-                    () => ApiClient.instance
-                        .post('/api/listings/${listings[index].id}/boost'),
-                  ),
+                  onBoost: () {
+                    AppHaptics.light();
+                    _act(
+                      () => ApiClient.instance
+                          .post('/api/listings/${listings[index].id}/boost'),
+                    );
+                  },
                   onDelete: () => _act(
                     () => ApiClient.instance
                         .delete('/api/listings/${listings[index].id}'),

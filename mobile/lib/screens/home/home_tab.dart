@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
+import '../../haptics.dart';
 import '../../l10n/api_error_messages.dart';
 import '../../models/listing.dart';
 import '../../theme.dart';
@@ -160,7 +161,10 @@ class _HomeTabState extends State<HomeTab> {
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: _refresh,
+        onRefresh: () {
+          AppHaptics.light();
+          return _refresh();
+        },
         child: FutureBuilder<List<Listing>>(
           future: _listingsFuture,
           builder: (context, snapshot) {

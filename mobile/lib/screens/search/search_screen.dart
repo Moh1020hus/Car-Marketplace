@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../api/api_client.dart';
+import '../../haptics.dart';
 import '../../l10n/api_error_messages.dart';
 import '../../models/listing.dart';
 import '../../models/vehicle_options.dart';
@@ -769,6 +770,7 @@ class _MileageFilter extends StatelessWidget {
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                 ),
                 onSelected: (isSelected) {
+                  AppHaptics.selection();
                   onPresetChanged(isSelected ? index : null);
                 },
               ),
@@ -866,8 +868,10 @@ class _FilterChipRow extends StatelessWidget {
                   fontWeight:
                       selected == option ? FontWeight.w600 : FontWeight.w400,
                 ),
-                onSelected: (isSelected) =>
-                    onChanged(isSelected ? option : null),
+                onSelected: (isSelected) {
+                  AppHaptics.selection();
+                  onChanged(isSelected ? option : null);
+                },
               ),
           ],
         ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
+import '../../haptics.dart';
 import '../../l10n/api_error_messages.dart';
 import '../../widgets/skeleton.dart';
 
@@ -95,6 +96,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     if (text.isEmpty) return;
     setState(() => _sending = true);
     try {
+      await AppHaptics.light();
       await ApiClient.instance.post(
         '/api/conversations/${widget.conversationId}/messages',
         body: {'message': text},

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../api/api_client.dart';
+import '../../haptics.dart';
 import '../../l10n/api_error_messages.dart';
 import '../../models/listing.dart';
 import '../../models/vehicle_options.dart';
@@ -111,6 +112,7 @@ class _AddEditListingScreenState extends State<AddEditListingScreen> {
       'bodyType': _bodyType,
     };
     try {
+      await AppHaptics.light();
       if (_isEditing) {
         await ApiClient.instance.put('/api/listings/$_listingId', body: body);
         await _loadImages();

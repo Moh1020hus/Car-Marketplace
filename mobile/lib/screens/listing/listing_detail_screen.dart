@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme.dart';
 import '../../api/api_client.dart';
+import '../../haptics.dart';
 import '../../l10n/api_error_messages.dart';
 import '../../l10n/arabic_labels.dart';
 import '../../models/listing.dart';
@@ -102,6 +103,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
     }
     setState(() => _busy = true);
     try {
+      await AppHaptics.light();
       if (_saved) {
         await SavedListingsService.instance.unsave(widget.listingId);
       } else {

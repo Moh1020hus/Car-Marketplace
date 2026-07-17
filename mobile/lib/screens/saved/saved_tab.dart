@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
+import '../../haptics.dart';
 import '../../l10n/api_error_messages.dart';
 import '../../models/listing.dart';
 import '../../saved/saved_listings_service.dart';
@@ -142,7 +143,10 @@ class _SavedTabState extends State<SavedTab> {
             );
           }
           return RefreshIndicator(
-            onRefresh: _refresh,
+            onRefresh: () {
+              AppHaptics.light();
+              return _refresh();
+            },
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 116),
               children: [

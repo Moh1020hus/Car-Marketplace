@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
+import '../../haptics.dart';
 import '../../l10n/api_error_messages.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/skeleton.dart';
@@ -106,7 +107,10 @@ class _InboxScreenState extends State<InboxScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('الرسائل')),
       body: RefreshIndicator(
-        onRefresh: _refresh,
+        onRefresh: () {
+          AppHaptics.light();
+          return _refresh();
+        },
         child: FutureBuilder<List<ConversationSummary>>(
           future: _future,
           builder: (context, snapshot) {
