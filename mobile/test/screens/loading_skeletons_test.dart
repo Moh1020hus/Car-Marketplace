@@ -167,7 +167,7 @@ void main() {
     // Lazy ListView only builds what's near the viewport — assert presence,
     // not an exact count.
     expect(find.byType(ListingCard), findsWidgets);
-    expect(find.text('2 نتيجة'), findsOneWidget);
+    expect(find.text('٢ نتيجة'), findsOneWidget); // Arabic-Indic digit
   });
 
   testWidgets('listing detail shows SkeletonDetail, then content',

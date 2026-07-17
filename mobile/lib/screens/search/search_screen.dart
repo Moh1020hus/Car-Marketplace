@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../api/api_client.dart';
 import '../../haptics.dart';
 import '../../l10n/api_error_messages.dart';
+import '../../l10n/formatters.dart';
 import '../../models/listing.dart';
 import '../../models/vehicle_options.dart';
+import '../../search/recent_searches.dart';
 import '../../theme.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/liquid_glass.dart';
@@ -22,13 +26,20 @@ const _mileagePresets = <({String label, int? min, int? max})>[
 ];
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  /// Injectable so tests can supply a store backed by mock preferences.
+  final RecentSearchesStore? recentSearchesStore;
+
+  const SearchScreen({super.key, this.recentSearchesStore});
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
 }
 
 class _SearchScreenState extends State<SearchScreen> {
+  late final RecentSearchesStore _recentStore =
+      widget.recentSearchesStore ?? RecentSearchesStore();
+  List<SearchQuery> _recent = const [];
+
   final _makeController = TextEditingController();
   final _modelController = TextEditingController();
   final _cityController = TextEditingController();
@@ -77,6 +88,22 @@ class _SearchScreenState extends State<SearchScreen> {
       : _mileagePresets[_selectedMileagePreset!].max;
 
   @override
+  void initState() {
+    super.initState();
+    _loadRecent();
+  }
+
+  Future<void> _loadRecent() async {
+    final recent = await _recentStore.load();
+    if (mounted) setState(() => _recent = recent);
+  }
+
+  Future<void> _saveRecent(SearchQuery query) async {
+    await _recentStore.add(query);
+    await _loadRecent();
+  }
+
+  @override
   void dispose() {
     _makeController.dispose();
     _modelController.dispose();
@@ -87,6 +114,141 @@ class _SearchScreenState extends State<SearchScreen> {
     _maxYearController.dispose();
     _mileageController.dispose();
     super.dispose();
+  }
+
+  String? _trimmedOrNull(TextEditingController c) {
+    final text = c.text.trim();
+    return text.isEmpty ? null : text;
+  }
+
+  SearchQuery _currentQuery() => SearchQuery(
+        make: _trimmedOrNull(_makeController),
+        model: _trimmedOrNull(_modelController),
+        city: _trimmedOrNull(_cityController),
+        minPrice: _minPrice,
+        maxPrice: _maxPrice,
+        minYear: _minYear,
+        maxYear: _selectedMaxYear,
+        minMileage: _minMileage,
+        maxMileage: _manualMaxMileage,
+        mileagePreset: _selectedMileagePreset,
+        condition: _condition,
+        fuelType: _fuelType,
+        transmission: _transmission,
+        bodyType: _bodyType,
+      );
+
+  void _applyQuery(SearchQuery q) {
+    setState(() {
+      _makeController.text = q.make ?? '';
+      _modelController.text = q.model ?? '';
+      _cityController.text = q.city ?? '';
+      _minPriceController.text =
+          q.minPrice == null ? '' : formatNumber(q.minPrice!);
+      _maxPriceController.text =
+          q.maxPrice == null ? '' : formatNumber(q.maxPrice!);
+      _minYearController.text = q.minYear?.toString() ?? '';
+      _maxYearController.text = q.maxYear?.toString() ?? '';
+      _selectedMileagePreset = q.mileagePreset;
+      _mileageController.text =
+          (q.mileagePreset == null && q.maxMileage != null)
+              ? q.maxMileage!.toString()
+              : '';
+      _condition = q.condition;
+      _fuelType = q.fuelType;
+      _transmission = q.transmission;
+      _bodyType = q.bodyType;
+    });
+    _search();
+  }
+
+  /// Clears one filter, then re-runs the search if results are on screen.
+  void _clearFilter(VoidCallback mutate) {
+    setState(mutate);
+    if (_results != null) _search();
+  }
+
+  String _priceLabel() {
+    final min = _minPrice, max = _maxPrice;
+    if (min != null && max != null) {
+      return '${formatNumber(min)}–${formatNumber(max)}$_dollarSign';
+    }
+    if (min != null) return 'أكثر من ${formatNumber(min)}$_dollarSign';
+    return 'أقل من ${formatNumber(max!)}$_dollarSign';
+  }
+
+  String _yearLabel() {
+    final min = _minYear, max = _selectedMaxYear;
+    if (min != null && max != null) return '$min–$max';
+    if (min != null) return 'من $min';
+    return 'حتى $max';
+  }
+
+  /// Descriptors for every active filter: a label and how to remove it.
+  List<({String label, VoidCallback onRemove})> _activeFilters() {
+    return [
+      if (_trimmedOrNull(_makeController) != null)
+        (
+          label: _makeController.text.trim(),
+          onRemove: () => _clearFilter(() => _makeController.clear())
+        ),
+      if (_trimmedOrNull(_modelController) != null)
+        (
+          label: _modelController.text.trim(),
+          onRemove: () => _clearFilter(() => _modelController.clear())
+        ),
+      if (_trimmedOrNull(_cityController) != null)
+        (
+          label: _cityController.text.trim(),
+          onRemove: () => _clearFilter(() => _cityController.clear())
+        ),
+      if (_minPrice != null || _maxPrice != null)
+        (
+          label: _priceLabel(),
+          onRemove: () => _clearFilter(() {
+            _minPriceController.clear();
+            _maxPriceController.clear();
+          })
+        ),
+      if (_minYear != null || _selectedMaxYear != null)
+        (
+          label: _yearLabel(),
+          onRemove: () => _clearFilter(() {
+            _minYearController.clear();
+            _maxYearController.clear();
+          })
+        ),
+      if (_selectedMileagePreset != null || _manualMaxMileage != null)
+        (
+          label: _selectedMileagePreset != null
+              ? _mileagePresets[_selectedMileagePreset!].label
+              : 'حتى ${formatNumber(_manualMaxMileage!)} كم',
+          onRemove: () => _clearFilter(() {
+            _selectedMileagePreset = null;
+            _mileageController.clear();
+          })
+        ),
+      if (_condition != null)
+        (
+          label: titleCase(_condition!),
+          onRemove: () => _clearFilter(() => _condition = null)
+        ),
+      if (_fuelType != null)
+        (
+          label: titleCase(_fuelType!),
+          onRemove: () => _clearFilter(() => _fuelType = null)
+        ),
+      if (_transmission != null)
+        (
+          label: titleCase(_transmission!),
+          onRemove: () => _clearFilter(() => _transmission = null)
+        ),
+      if (_bodyType != null)
+        (
+          label: titleCase(_bodyType!),
+          onRemove: () => _clearFilter(() => _bodyType = null)
+        ),
+    ];
   }
 
   Future<void> _search({bool loadMore = false}) async {
@@ -134,6 +296,11 @@ class _SearchScreenState extends State<SearchScreen> {
         _nextPage = page.number + 1;
         _totalResults = page.totalElements;
       });
+      if (!loadMore) {
+        // Persist for "recent searches" without blocking or risking the
+        // search flow if storage is unavailable.
+        unawaited(_saveRecent(_currentQuery()));
+      }
     } catch (error) {
       if (mounted) {
         setState(() {
@@ -278,24 +445,41 @@ class _SearchScreenState extends State<SearchScreen> {
                 : const Icon(Icons.search_rounded),
             label: Text(_loading ? 'جارٍ البحث...' : 'البحث عن سيارات'),
           ),
+          _ActiveFilterChips(
+            filters: _activeFilters(),
+            onClearAll: _clear,
+          ),
+          if (_results == null && !_loading)
+            _RecentSearches(
+              recent: _recent,
+              onSelect: _applyQuery,
+              onClear: () async {
+                await _recentStore.clear();
+                if (mounted) setState(() => _recent = const []);
+              },
+            ),
           const SizedBox(height: 14),
           LiquidGlass.panel(
             padding: EdgeInsets.zero,
             child: ExpansionTile(
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: AppColors.hairline,
-                    width: 0.7,
+              leading: Badge(
+                label: Text('$_advancedFilterCount'),
+                isLabelVisible: _advancedFilterCount > 0,
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: AppColors.hairline,
+                      width: 0.7,
+                    ),
                   ),
-                ),
-                child: const Icon(
-                  Icons.tune_rounded,
-                  color: AppColors.champagne,
-                  size: 19,
+                  child: const Icon(
+                    Icons.tune_rounded,
+                    color: AppColors.champagne,
+                    size: 19,
+                  ),
                 ),
               ),
               title: const Text(
@@ -426,7 +610,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 const Icon(Icons.grid_view_rounded, color: AppColors.champagne),
                 const SizedBox(width: 9),
                 Text(
-                  '$_totalResults نتيجة',
+                  '${toArabicDigits(formatNumber(_totalResults))} نتيجة',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ],
@@ -876,6 +1060,113 @@ class _FilterChipRow extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// Short display label for a recent search: the free-text terms, else the
+/// advanced selections, else a generic fallback.
+String _recentLabel(SearchQuery q) {
+  final terms = <String>[
+    if (q.make != null && q.make!.isNotEmpty) q.make!,
+    if (q.model != null && q.model!.isNotEmpty) q.model!,
+    if (q.city != null && q.city!.isNotEmpty) q.city!,
+  ];
+  if (terms.isNotEmpty) return terms.join(' · ');
+  final advanced = <String>[
+    if (q.condition != null) titleCase(q.condition!),
+    if (q.fuelType != null) titleCase(q.fuelType!),
+    if (q.transmission != null) titleCase(q.transmission!),
+    if (q.bodyType != null) titleCase(q.bodyType!),
+  ];
+  if (advanced.isNotEmpty) return advanced.join(' · ');
+  return 'بحث متقدم';
+}
+
+/// Horizontal row of the currently-active filters, each individually
+/// clearable, with a trailing "clear all".
+class _ActiveFilterChips extends StatelessWidget {
+  final List<({String label, VoidCallback onRemove})> filters;
+  final VoidCallback onClearAll;
+
+  const _ActiveFilterChips({required this.filters, required this.onClearAll});
+
+  @override
+  Widget build(BuildContext context) {
+    if (filters.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        textDirection: TextDirection.rtl,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (final filter in filters)
+            InputChip(
+              label: Text(filter.label),
+              onDeleted: filter.onRemove,
+              deleteIcon: const Icon(Icons.close_rounded, size: 16),
+              visualDensity: VisualDensity.compact,
+            ),
+          ActionChip(
+            label: const Text('مسح الكل'),
+            avatar: const Icon(Icons.filter_alt_off_rounded, size: 16),
+            onPressed: onClearAll,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Recent-search chips shown before any search is run; tapping re-runs one.
+class _RecentSearches extends StatelessWidget {
+  final List<SearchQuery> recent;
+  final ValueChanged<SearchQuery> onSelect;
+  final VoidCallback onClear;
+
+  const _RecentSearches({
+    required this.recent,
+    required this.onSelect,
+    required this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (recent.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.history_rounded,
+                  size: 18, color: AppColors.champagne),
+              const SizedBox(width: 8),
+              Text('عمليات بحث سابقة',
+                  style: Theme.of(context).textTheme.titleSmall),
+              const Spacer(),
+              TextButton(onPressed: onClear, child: const Text('مسح')),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            textDirection: TextDirection.rtl,
+            children: [
+              for (final query in recent)
+                ActionChip(
+                  label: Text(_recentLabel(query)),
+                  avatar: const Icon(Icons.search_rounded, size: 16),
+                  onPressed: () => onSelect(query),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
