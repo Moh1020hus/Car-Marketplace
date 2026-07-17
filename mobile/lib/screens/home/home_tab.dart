@@ -152,6 +152,9 @@ class _HomeTabState extends State<HomeTab> {
                   borderRadius: BorderRadius.circular(18),
                   blur: 16,
                   child: IconButton(
+                    tooltip: unread > 0
+                        ? 'الرسائل، $unread غير مقروءة'
+                        : 'الرسائل',
                     icon: Badge(
                       label: AnimatedSwitcher(
                         duration: const Duration(milliseconds: 200),

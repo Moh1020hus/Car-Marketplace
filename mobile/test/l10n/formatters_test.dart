@@ -35,6 +35,11 @@ void main() {
       expect(toArabicDigits('124'), '١٢٤');
       expect(toArabicDigits('3 أيام'), '٣ أيام');
     });
+
+    test('maps grouping and decimal separators to Arabic forms', () {
+      expect(toArabicDigits('15,000'), '١٥٬٠٠٠');
+      expect(toArabicDigits('1,234.50'), '١٬٢٣٤٫٥٠');
+    });
   });
 
   group('arabicTimeAgo plural boundaries', () {

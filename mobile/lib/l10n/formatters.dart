@@ -3,12 +3,18 @@
 
 const _arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 
-/// Converts the ASCII digits in [input] to Arabic-Indic digits.
+/// Converts the ASCII digits in [input] to Arabic-Indic digits, and the
+/// grouping/decimal separators to their Arabic forms (٬ / ٫). Intended for
+/// numeric strings only (counts, grouped numbers) — not free text.
 String toArabicDigits(String input) {
   final buffer = StringBuffer();
   for (final rune in input.runes) {
     if (rune >= 0x30 && rune <= 0x39) {
       buffer.write(_arabicDigits[rune - 0x30]);
+    } else if (rune == 0x2C) {
+      buffer.write('٬'); // ASCII ',' → Arabic thousands separator
+    } else if (rune == 0x2E) {
+      buffer.write('٫'); // ASCII '.' → Arabic decimal separator
     } else {
       buffer.writeCharCode(rune);
     }

@@ -365,6 +365,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                   children: [
                     IconButton.filledTonal(
                       onPressed: _busy ? null : _toggleSave,
+                      tooltip: _saved ? 'إزالة من المفضلة' : 'حفظ في المفضلة',
                       icon: AnimatedSaveIcon(saved: _saved),
                     ),
                     const SizedBox(width: 12),
@@ -435,10 +436,14 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
               if (index == 0 && widget.heroTag != null) {
                 photo = Hero(tag: widget.heroTag!, child: photo);
               }
-              return GestureDetector(
-                key: Key('galleryImage-$index'),
-                onTap: () => _openFullscreenGallery(images, index),
-                child: photo,
+              return Semantics(
+                button: true,
+                label: 'عرض الصورة بحجم كامل',
+                child: GestureDetector(
+                  key: Key('galleryImage-$index'),
+                  onTap: () => _openFullscreenGallery(images, index),
+                  child: photo,
+                ),
               );
             },
           ),
@@ -896,14 +901,12 @@ class _FullscreenGalleryState extends State<_FullscreenGallery> {
           children: [
             AnimatedSlide(
               offset: Offset(0, _dragOffset / size.height),
-              duration: _dragging
-                  ? Duration.zero
-                  : const Duration(milliseconds: 200),
+              duration:
+                  _dragging ? Duration.zero : const Duration(milliseconds: 200),
               curve: Curves.easeOutCubic,
               child: PageView.builder(
                 controller: _controller,
-                physics:
-                    _zoomed ? const NeverScrollableScrollPhysics() : null,
+                physics: _zoomed ? const NeverScrollableScrollPhysics() : null,
                 itemCount: widget.images.length,
                 onPageChanged: (i) {
                   setState(() => _index = i);
@@ -934,8 +937,8 @@ class _FullscreenGalleryState extends State<_FullscreenGallery> {
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
                       tooltip: 'إغلاق',
-                      icon: const Icon(Icons.close_rounded,
-                          color: Colors.white),
+                      icon:
+                          const Icon(Icons.close_rounded, color: Colors.white),
                     ),
                     const Spacer(),
                     Container(
@@ -947,8 +950,8 @@ class _FullscreenGalleryState extends State<_FullscreenGallery> {
                       ),
                       child: Text(
                         '${_index + 1}/${widget.images.length}',
-                        style: const TextStyle(
-                            color: Colors.white, fontSize: 12),
+                        style:
+                            const TextStyle(color: Colors.white, fontSize: 12),
                       ),
                     ),
                   ],

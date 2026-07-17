@@ -33,6 +33,15 @@ class PremiumFeaturedBadge extends StatelessWidget {
   }
 }
 
+/// Reads a listing as one coherent phrase for screen readers, e.g.
+/// "تويوتا كورولا ٢٠٢٠، ١٥٬٠٠٠ دولار، دمشق".
+String listingSemanticsLabel(Listing listing) {
+  final price = toArabicDigits(formatPrice(listing.priceUsd));
+  final year = toArabicDigits('${listing.year}');
+  return '${listing.make} ${listing.model} $year، $price دولار، '
+      '${listing.city}';
+}
+
 class ListingGridCard extends StatelessWidget {
   final Listing listing;
   final VoidCallback? onTap;
@@ -59,170 +68,206 @@ class ListingGridCard extends StatelessWidget {
         ? null
         : '${formatNumber(listing.mileageKm!)} كم';
 
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadii.card),
-        boxShadow: AppShadows.feedCard(brightness),
-      ),
-      child: Material(
-        color: isDark ? AppColors.feedCardDark : AppColors.feedCardLight,
-        shape: RoundedRectangleBorder(
+    return Semantics(
+      button: true,
+      label: listingSemanticsLabel(listing),
+      excludeSemantics: true,
+      child: Container(
+        decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadii.card),
-          side: BorderSide(
-            color: isDark
-                ? AppColors.feedCardBorderDark
-                : Colors.black.withOpacity(0.06),
-          ),
+          boxShadow: AppShadows.feedCard(brightness),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap ?? () => _openListing(context),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AspectRatio(
-                aspectRatio: 4 / 3,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    _withHero(
-                      ListingPhoto(
-                        url: listing.coverImageUrl,
-                        width: double.infinity,
-                        height: double.infinity,
-                        memCacheWidth: ListingPhotoSizes.gridCard,
-                      ),
-                    ),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Colors.transparent, Color(0x52000000)],
-                          stops: [0.58, 1],
+        child: Material(
+          color: isDark ? AppColors.feedCardDark : AppColors.feedCardLight,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadii.card),
+            side: BorderSide(
+              color: isDark
+                  ? AppColors.feedCardBorderDark
+                  : Colors.black.withOpacity(0.06),
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap ?? () => _openListing(context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AspectRatio(
+                  aspectRatio: 4 / 3,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _withHero(
+                        ListingPhoto(
+                          url: listing.coverImageUrl,
+                          width: double.infinity,
+                          height: double.infinity,
+                          memCacheWidth: ListingPhotoSizes.gridCard,
                         ),
                       ),
-                    ),
-                    if (listing.boosted)
-                      PositionedDirectional(
-                        top: AppSpacing.sm,
-                        start: AppSpacing.sm,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.xs,
-                            vertical: AppSpacing.xxs,
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Colors.transparent, Color(0x52000000)],
+                            stops: [0.58, 1],
                           ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.64),
-                            borderRadius: BorderRadius.circular(AppRadii.badge),
-                            border: Border.all(
-                              color: AppColors.champagne,
-                              width: 0.7,
+                        ),
+                      ),
+                      if (listing.boosted)
+                        PositionedDirectional(
+                          top: AppSpacing.sm,
+                          start: AppSpacing.sm,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.xs,
+                              vertical: AppSpacing.xxs,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withOpacity(0.64),
+                              borderRadius:
+                                  BorderRadius.circular(AppRadii.badge),
+                              border: Border.all(
+                                color: AppColors.champagne,
+                                width: 0.7,
+                              ),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '\u2022 ',
+                                  style: TextStyle(
+                                    color: AppColors.champagne,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  'مميز',
+                                  style: TextStyle(
+                                    color: AppColors.champagne,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          child: const Row(
+                        ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
+                    ),
+                    // The grid slot is a fixed aspect ratio, so scale the text
+                    // block down (rather than overflow) at large system font
+                    // sizes. LayoutBuilder gives the block a bounded width so
+                    // the single-line texts still ellipsize before shrinking.
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.topStart,
+                        child: SizedBox(
+                          width: constraints.maxWidth,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                '\u2022 ',
-                                style: TextStyle(
-                                  color: AppColors.champagne,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                '${listing.make} ${listing.model}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 15,
+                                    ),
                               ),
+                              const SizedBox(height: AppSpacing.xs),
                               Text(
-                                'مميز',
-                                style: TextStyle(
-                                  color: AppColors.champagne,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                r'$' + price,
+                                textDirection: TextDirection.ltr,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleLarge
+                                    ?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 21,
+                                    ),
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              Text(
+                                [
+                                  if (mileage != null) mileage,
+                                  listing.year.toString(),
+                                ].join(' • '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      color: isDark
+                                          ? AppColors.feedMetadata
+                                          : Theme.of(context)
+                                              .colorScheme
+                                              .outline,
+                                      fontWeight: FontWeight.w300,
+                                    ),
+                              ),
+                              const SizedBox(height: AppSpacing.xxs),
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.location_on_rounded,
+                                    size: 14,
+                                    color: isDark
+                                        ? AppColors.feedMetadata
+                                        : Theme.of(context)
+                                            .colorScheme
+                                            .outline,
+                                  ),
+                                  const SizedBox(width: AppSpacing.xxs),
+                                  Expanded(
+                                    child: Text(
+                                      listing.city,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: isDark
+                                                ? AppColors.feedMetadata
+                                                : Theme.of(context)
+                                                    .colorScheme
+                                                    .outline,
+                                          ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
                         ),
                       ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xs,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${listing.make} ${listing.model}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style:
-                            Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 15,
-                                ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        r'$' + price,
-                        textDirection: TextDirection.ltr,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurface,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 21,
-                            ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        [
-                          if (mileage != null) mileage,
-                          listing.year.toString(),
-                        ].join(' • '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: isDark
-                                  ? AppColors.feedMetadata
-                                  : Theme.of(context).colorScheme.outline,
-                              fontWeight: FontWeight.w300,
-                            ),
-                      ),
-                      const SizedBox(height: AppSpacing.xxs),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.location_on_rounded,
-                            size: 14,
-                            color: isDark
-                                ? AppColors.feedMetadata
-                                : Theme.of(context).colorScheme.outline,
-                          ),
-                          const SizedBox(width: AppSpacing.xxs),
-                          Expanded(
-                            child: Text(
-                              listing.city,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(
-                                    color: isDark
-                                        ? AppColors.feedMetadata
-                                        : Theme.of(context).colorScheme.outline,
-                                  ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -263,114 +308,122 @@ class ListingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final price = formatPrice(listing.priceUsd);
 
-    return LiquidGlass(
-      padding: const EdgeInsets.all(10),
-      borderRadius: BorderRadius.circular(AppRadii.card),
-      onTap: onTap ??
-          () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => ListingDetailScreen(
-                  listingId: listing.id,
-                  heroTag: heroTag,
-                  coverImageUrl: listing.coverImageUrl,
+    return Semantics(
+      button: true,
+      label: listingSemanticsLabel(listing),
+      excludeSemantics: true,
+      child: LiquidGlass(
+        padding: const EdgeInsets.all(10),
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        onTap: onTap ??
+            () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ListingDetailScreen(
+                    listingId: listing.id,
+                    heroTag: heroTag,
+                    coverImageUrl: listing.coverImageUrl,
+                  ),
                 ),
-              ),
-            );
-          },
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          _withHero(
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadii.image),
-              child: ListingPhoto(
-                url: listing.coverImageUrl,
-                width: 94,
-                height: 94,
-                memCacheWidth: ListingPhotoSizes.rowThumb,
+              );
+            },
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            _withHero(
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadii.image),
+                child: ListingPhoto(
+                  url: listing.coverImageUrl,
+                  width: 94,
+                  height: 94,
+                  memCacheWidth: ListingPhotoSizes.rowThumb,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${listing.year} ${listing.make} ${listing.model}',
-                        style: Theme.of(context).textTheme.titleMedium,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (listing.boosted)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 3,
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${listing.year} ${listing.make} ${listing.model}',
+                          style: Theme.of(context).textTheme.titleMedium,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        decoration: BoxDecoration(
-                          color: Colors.transparent,
-                          borderRadius: BorderRadius.circular(AppRadii.badge),
-                          border: Border.all(
-                            color: AppColors.champagne,
-                            width: 0.7,
+                      ),
+                      if (listing.boosted)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
                           ),
-                        ),
-                        child: const Text(
-                          '\u2022 \u0645\u0645\u064a\u0632',
-                          style: TextStyle(
-                            color: AppColors.champagne,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  r'$' + price,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface,
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
-                const SizedBox(height: 7),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.location_on_rounded,
-                      size: 15,
-                      color: AppSemantics.of(context).emphasisMedium,
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        listing.city,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppSemantics.of(context).emphasisMedium,
+                          decoration: BoxDecoration(
+                            color: Colors.transparent,
+                            borderRadius: BorderRadius.circular(AppRadii.badge),
+                            border: Border.all(
+                              color: AppColors.champagne,
+                              width: 0.7,
                             ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                          ),
+                          child: const Text(
+                            '\u2022 \u0645\u0645\u064a\u0632',
+                            style: TextStyle(
+                              color: AppColors.champagne,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    r'$' + price,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                  const SizedBox(height: 7),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.location_on_rounded,
+                        size: 15,
+                        color: AppSemantics.of(context).emphasisMedium,
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          listing.city,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(
+                                color: AppSemantics.of(context).emphasisMedium,
+                              ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 6),
-          Icon(
-            Icons.chevron_left_rounded,
-            color: AppSemantics.of(context).emphasisLow,
-          ),
-        ],
+            const SizedBox(width: 6),
+            Icon(
+              Icons.chevron_left_rounded,
+              color: AppSemantics.of(context).emphasisLow,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -378,4 +431,3 @@ class ListingCard extends StatelessWidget {
   Widget _withHero(Widget child) =>
       heroTag == null ? child : Hero(tag: heroTag!, child: child);
 }
-
