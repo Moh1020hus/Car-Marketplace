@@ -4,6 +4,7 @@ import '../../api/api_client.dart';
 import '../../haptics.dart';
 import '../../l10n/api_error_messages.dart';
 import '../../l10n/arabic_labels.dart';
+import '../../l10n/formatters.dart';
 import '../../models/listing.dart';
 import '../listing/add_edit_listing_screen.dart';
 import '../listing/listing_detail_screen.dart';
@@ -247,7 +248,7 @@ class _MyListingCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 4),
-              Text('\$${listing.priceUsd} • ${listing.city}'),
+              Text('\$${formatPrice(listing.priceUsd)} • ${listing.city}'),
               const SizedBox(height: 8),
               StatusChip(
                 label: listingStatusLabel(listing.status),

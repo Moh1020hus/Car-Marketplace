@@ -4,6 +4,7 @@ import '../../api/api_client.dart';
 import '../../haptics.dart';
 import '../../l10n/api_error_messages.dart';
 import '../../l10n/arabic_labels.dart';
+import '../../l10n/formatters.dart';
 import '../../models/listing.dart';
 import '../../models/public_dealer.dart';
 import '../../saved/saved_listings_service.dart';
@@ -270,7 +271,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          '\$${detail.priceUsd}',
+                          '\$${formatPrice(detail.priceUsd)}',
                           style: Theme.of(context)
                               .textTheme
                               .headlineMedium
@@ -761,7 +762,7 @@ class _SellerCard extends StatelessWidget {
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   Text(
-                    'عضو منذ ${seller.createdAt.year}',
+                    'عضو ${arabicTimeAgo(seller.createdAt)}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],

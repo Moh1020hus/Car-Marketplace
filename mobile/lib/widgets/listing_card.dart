@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/formatters.dart';
 import '../models/listing.dart';
 import '../screens/listing/listing_detail_screen.dart';
 import '../theme.dart';
@@ -53,12 +54,10 @@ class ListingGridCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
     final isDark = brightness == Brightness.dark;
-    final price = listing.priceUsd.endsWith('.00')
-        ? listing.priceUsd.substring(0, listing.priceUsd.length - 3)
-        : listing.priceUsd;
+    final price = formatPrice(listing.priceUsd);
     final mileage = listing.mileageKm == null
         ? null
-        : '${_formatNumber(listing.mileageKm!)} كم';
+        : '${formatNumber(listing.mileageKm!)} كم';
 
     return Container(
       decoration: BoxDecoration(
@@ -244,14 +243,6 @@ class ListingGridCard extends StatelessWidget {
       ),
     );
   }
-
-  String _formatNumber(int value) {
-    final digits = value.toString();
-    return digits.replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (_) => ',',
-    );
-  }
 }
 
 class ListingCard extends StatelessWidget {
@@ -270,9 +261,7 @@ class ListingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final price = listing.priceUsd.endsWith('.00')
-        ? listing.priceUsd.substring(0, listing.priceUsd.length - 3)
-        : listing.priceUsd;
+    final price = formatPrice(listing.priceUsd);
 
     return LiquidGlass(
       padding: const EdgeInsets.all(10),
