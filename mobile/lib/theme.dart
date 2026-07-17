@@ -363,6 +363,14 @@ class AppTheme {
         thickness: 0.6,
         space: 1,
       ),
+      // Fade-through (zoom) for all pushes instead of the platform slide, so
+      // navigation reads as one calm system; listing-detail keeps its Hero.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: ZoomPageTransitionsBuilder(),
+          TargetPlatform.iOS: ZoomPageTransitionsBuilder(),
+        },
+      ),
       extensions: [
         AppSemantics.forBrightness(brightness, onSurface),
       ],
